@@ -48,6 +48,29 @@ jobs:
       - name: Validar compose.yaml
         run: cp .env.example .env && docker compose config --quiet
 
+  terraform:
+    name: Terraform (formato y validación)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "~1.17"
+
+      - name: Formato
+        run: terraform fmt -check -recursive infra
+
+      - name: Validar infraestructura
+        run: |
+          terraform -chdir=infra init -backend=false -input=false
+          terraform -chdir=infra validate
+
+      - name: Validar bootstrap del estado remoto
+        run: |
+          terraform -chdir=infra/bootstrap init -backend=false -input=false
+          terraform -chdir=infra/bootstrap validate
+
   pruebas:
     name: Pruebas unitarias y de integración
     runs-on: ubuntu-latest
