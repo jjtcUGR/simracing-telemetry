@@ -1,0 +1,30 @@
+#!/bin/bash
+# Primer arranque de la instancia (cloud-init). Registro en /var/log/arranque.log
+set -euxo pipefail
+exec > >(tee -a /var/log/arranque.log) 2>&1
+
+# 1. Esperar al disco EBS de datos (se conecta justo después de crear la instancia)
+DISCO="/dev/disk/by-id/nvme-Amazon_Elastic_Block_Store_${volumen_id}"
+for _ in $(seq 1 60); do [ -e "$DISCO" ] && break; sleep 5; done
+[ -e "$DISCO" ]
+
+# 2. Formatearlo solo si está vacío (si ya tiene datos, se conservan) y montarlo en /srv/datos
+if ! blkid "$DISCO"; then
+  mkfs.ext4 -L datos "$DISCO"
+fi
+mkdir -p /srv/datos
+grep -q "LABEL=datos" /etc/fstab || echo "LABEL=datos /srv/datos ext4 defaults,nofail 0 2" >> /etc/fstab
+mount -a
+
+# 3. Docker guarda imágenes y volúmenes (MongoDB, Redis) en el disco de datos
+mkdir -p /etc/docker /srv/datos/docker
+echo '{"data-root": "/srv/datos/docker"}' > /etc/docker/daemon.json
+
+# 4. Instalar Docker y Compose desde los repositorios de Ubuntu
+export DEBIAN_FRONTEND=noninteractive
+apt-get update
+apt-get install -y docker.io docker-compose-v2
+systemctl enable --now docker
+usermod -aG docker ubuntu
+
+echo "ARRANQUE COMPLETADO"
