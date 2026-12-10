@@ -1,0 +1,27 @@
+# Estado ANTES del cambio manual
+$ aws ec2 describe-security-group-rules --filters Name=group-id,Values=sg-094f633902d60df8c --query "SecurityGroupRules[?FromPort==\`22\`]"
+-----------------------------------------------------------
+|               DescribeSecurityGroupRules                |
++--------------+------------------------------------------+
+|  Descripcion |  SSH solo desde la IP del administrador  |
+|  Origen      |  <TU_IP>/32                       |
+|  Puerto      |  22                                      |
+|  Regla       |  sgr-0e04871953d9d051e                   |
++--------------+------------------------------------------+
+
+# Cambio MANUAL (fuera de Terraform): abrir SSH a todo Internet
+$ aws ec2 modify-security-group-rules --group-id sg-094f633902d60df8c --security-group-rules 'SecurityGroupRuleId=sgr-0e04871953d9d051e,SecurityGroupRule={IpProtocol=tcp,FromPort=22,ToPort=22,CidrIpv4=0.0.0.0/0,Description="cambio manual (drift)"}'
+--------------------------
+|ModifySecurityGroupRules|
++------------+-----------+
+|  Return    |  True     |
++------------+-----------+
+
+# Estado DESPUÉS del cambio manual
+---------------------------------------------------------------------------
+|                       DescribeSecurityGroupRules                        |
++------------------------+------------+---------+-------------------------+
+|       Descripcion      |  Origen    | Puerto  |          Regla          |
++------------------------+------------+---------+-------------------------+
+|  cambio manual (drift) |  0.0.0.0/0 |  22     |  sgr-0e04871953d9d051e  |
++------------------------+------------+---------+-------------------------+
