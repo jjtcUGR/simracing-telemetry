@@ -1,0 +1,18 @@
+== cloud-init: status: done
+== último mensaje del arranque: ARRANQUE COMPLETADO
+== disco de datos:
+/dev/nvme1n1     20G  208K   19G   1% /srv/datos
+nvme1n1        20G /srv/datos
+== Docker: Docker version 29.1.3, build 29.1.3-0ubuntu3~24.04.2
+== Compose: Docker Compose version 2.40.3+ds1-0ubuntu1~24.04.1
+== carpeta de Docker: /srv/datos/docker
+Unable to find image 'hello-world:latest' locally
+latest: Pulling from library/hello-world
+4f55086f7dd0: Pulling fs layer
+4f55086f7dd0: Download complete
+4f55086f7dd0: Pull complete
+d5e71e642bf5: Download complete
+Digest: sha256:d773b3043ff195081ca084bcc8fa6864d64eb87ae53025ef26286eb397ef89f9
+Status: Downloaded newer image for hello-world:latest
+Hello from Docker!
+== sistema: Ubuntu 24.04.5 LTS | RAM: 1.9Gi

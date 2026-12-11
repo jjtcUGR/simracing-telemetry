@@ -1,0 +1,66 @@
+$ terraform apply reconciliar.tfplan
+module.red.aws_vpc_security_group_ingress_rule.ssh_admin: Modifying... [id=sgr-0e04871953d9d051e]
+module.red.aws_vpc_security_group_ingress_rule.ssh_admin: Modifications complete after 1s [id=sgr-0e04871953d9d051e]
+
+Apply complete! Resources: 0 added, 1 changed, 0 destroyed.
+
+Outputs:
+
+instancia_id = "i-028909561e0f37862"
+ip_publica = "16.171.240.230"
+sg_aplicacion_id = "sg-094f633902d60df8c"
+ssh = "ssh ubuntu@16.171.240.230"
+subred_privada_id = "subnet-0a4201ff0cf58fef6"
+subred_publica_id = "subnet-0e967e544bb3f96ec"
+urls_api = [
+  "http://16.171.240.230:8001/health",
+  "http://16.171.240.230:8002/health",
+]
+volumen_datos_id = "vol-029ba99dc048b891c"
+vpc_id = "vpc-0225a30177486f5b2"
+
+# Comprobación: ¿queda alguna deriva?
+$ terraform plan -detailed-exitcode
+module.computo.data.aws_ami.ubuntu: Reading...
+module.computo.aws_key_pair.admin: Refreshing state... [id=simracing-telemetry-admin]
+module.persistencia.aws_ebs_volume.datos: Refreshing state... [id=vol-029ba99dc048b891c]
+module.red.aws_vpc.principal: Refreshing state... [id=vpc-0225a30177486f5b2]
+module.computo.data.aws_ami.ubuntu: Read complete after 0s [id=ami-086cdc5fb4423be9f]
+module.red.aws_internet_gateway.principal: Refreshing state... [id=igw-00f7681a2bfdcda62]
+module.red.aws_route_table.publica: Refreshing state... [id=rtb-0469690173e249052]
+module.red.aws_route_table.privada: Refreshing state... [id=rtb-0abfa59dc1ddc97d6]
+module.red.aws_subnet.privada: Refreshing state... [id=subnet-0a4201ff0cf58fef6]
+module.red.aws_subnet.publica: Refreshing state... [id=subnet-0e967e544bb3f96ec]
+module.red.aws_security_group.datos: Refreshing state... [id=sg-0691f7ce28aa1580d]
+module.red.aws_security_group.aplicacion: Refreshing state... [id=sg-094f633902d60df8c]
+module.red.aws_route.publica_a_internet: Refreshing state... [id=r-rtb-0469690173e2490521080289494]
+module.red.aws_route_table_association.privada: Refreshing state... [id=rtbassoc-0ea077efc3b499288]
+module.red.aws_route_table_association.publica: Refreshing state... [id=rtbassoc-07a172863cbff25d2]
+module.red.aws_vpc_security_group_ingress_rule.datos_mongo: Refreshing state... [id=sgr-03585c2b2d1fc1e06]
+module.red.aws_vpc_security_group_egress_rule.aplicacion_a_redis: Refreshing state... [id=sgr-0161c8fb340bcf3bf]
+module.red.aws_vpc_security_group_egress_rule.aplicacion_https: Refreshing state... [id=sgr-075fa2bb6d66b9d4f]
+module.red.aws_vpc_security_group_ingress_rule.datos_redis: Refreshing state... [id=sgr-0a3e4d2db36dff8c9]
+module.red.aws_vpc_security_group_egress_rule.aplicacion_http: Refreshing state... [id=sgr-0328d87a33baaf81f]
+module.red.aws_vpc_security_group_ingress_rule.ssh_admin: Refreshing state... [id=sgr-0e04871953d9d051e]
+module.red.aws_vpc_security_group_egress_rule.aplicacion_a_mongo: Refreshing state... [id=sgr-06c7d31500cfad988]
+module.red.aws_vpc_security_group_ingress_rule.api["8002"]: Refreshing state... [id=sgr-0d4cbbdd00850df35]
+module.red.aws_vpc_security_group_ingress_rule.api["8001"]: Refreshing state... [id=sgr-00dca918fa8437e25]
+module.computo.aws_instance.aplicacion: Refreshing state... [id=i-028909561e0f37862]
+module.computo.aws_volume_attachment.datos: Refreshing state... [id=vai-3672529323]
+
+No changes. Your infrastructure matches the configuration.
+
+Terraform has compared your real infrastructure against your configuration
+and found no differences, so no changes are needed.
+Releasing state lock. This may take a few moments...
+(código de salida: 0 → 0 = sin cambios, infraestructura igual al código)
+
+# Regla SSH en AWS después de reconciliar
+-----------------------------------------------------------
+|               DescribeSecurityGroupRules                |
++--------------+------------------------------------------+
+|  Descripcion |  SSH solo desde la IP del administrador  |
+|  Origen      |  <TU_IP>/32                       |
+|  Puerto      |  22                                      |
+|  Regla       |  sgr-0e04871953d9d051e                   |
++--------------+------------------------------------------+

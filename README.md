@@ -2,7 +2,7 @@
 
 Proyecto de prácticas de la asignatura **Cloud Computing: Fundamentos e Infraestructuras** (Máster en Ingeniería Informática, UGR, curso 2026-27).
 
-> **Estado actual:** Hito 2 — Empaquetado Cloud Native, entorno local e integración continua. Ver [cómo arrancarlo en local](#11-entorno-local).
+> **Estado actual:** Hito 3 — Infraestructura como código con Terraform en AWS y patrón *Reconciler*. Ver [la documentación del hito](docs/hito3/README.md).
 
 ## Índice
 1. [Descripción del dominio](#1-descripción-del-dominio)
@@ -19,6 +19,7 @@ Proyecto de prácticas de la asignatura **Cloud Computing: Fundamentos e Infraes
 12. [Contenedores](#12-contenedores)
 13. [Integración continua](#13-integración-continua)
 14. [Estructura del repositorio](#14-estructura-del-repositorio)
+15. [Infraestructura como código](#15-infraestructura-como-código)
 
 ---
 
@@ -196,7 +197,7 @@ La **puntuación del setup** (0-100) combina un 80 % de ritmo y un 20 % de regul
 | Cola y caché | Redis 7.4 (Streams + claves con TTL) | Un solo componente para eventos y caché, ligero de desplegar. |
 | Pruebas y calidad | pytest, ruff, hadolint | Tests unitarios y de integración, linter de Python y de Dockerfiles. |
 | Contenedores | Docker + Docker Compose | Entorno local reproducible (Hito 2). |
-| Infraestructura | Terraform | Infraestructura como código (Hito 3). |
+| Infraestructura | Terraform 1.17 + AWS (`eu-north-1`) | Infraestructura como código (Hito 3): VPC, EC2, EBS y estado remoto en S3. |
 | CI/CD | GitHub Actions + GitHub Container Registry | Hitos 2 y 4. |
 | Pruebas de carga | k6 | Hito 5. |
 
@@ -215,8 +216,8 @@ La **puntuación del setup** (0-100) combina un 80 % de ritmo y un 20 % de regul
 | Hito | Contenido | Estado |
 | :--- | :--- | :--- |
 | 1 | Definición del proyecto, modelo de negocio y arquitectura | Entregado |
-| 2 | Contenedores, entorno local con Docker Compose e integración continua | En curso |
-| 3 | Infraestructura como código con Terraform y patrón *Reconciler* | Pendiente |
+| 2 | Contenedores, entorno local con Docker Compose e integración continua | Entregado (`v0.2.0`) |
+| 3 | Infraestructura como código con Terraform y patrón *Reconciler* | En curso |
 | 4 | Despliegue continuo, auditoría de *drift* en el pipeline, seguridad y RGPD | Pendiente |
 | 5 | Observabilidad, pruebas de carga y *release* v1.0.0 | Pendiente |
 
@@ -305,5 +306,19 @@ services/<servicio>/Dockerfile
 tests/unit/          pruebas sin dependencias externas (dobles en memoria)
 tests/integration/   flujo completo con MongoDB y Redis reales
 tools/simulador.py   generador de sesiones de telemetría
+infra/               Terraform: bootstrap del estado remoto y módulos red, computo y persistencia
+docs/hito3/          experimento del patrón Reconciler: trazas y capturas
 compose.yaml · .env.example · requirements/ · .github/workflows/ci.yml
 ```
+
+## 15. Infraestructura como código
+
+La infraestructura se define con **Terraform** en [`infra/`](infra) y se despliega en **AWS**, en la región **`eu-north-1` (Estocolmo)**, dentro de la Unión Europea:
+
+* **Red:** VPC con subred pública (aplicación) y privada (capa de datos, sin salida a Internet), una tabla de rutas para cada una y *security groups* de mínimo privilegio. SSH solo desde la IP del administrador; MongoDB y Redis solo desde la aplicación.
+* **Cómputo:** instancia EC2 `t3.small` con Ubuntu 24.04, Docker y Compose instalados en el primer arranque.
+* **Persistencia:** volumen EBS gp3 de 20 GB cifrado e independiente de la máquina, donde Docker guarda los datos de MongoDB y Redis.
+* **Estado remoto:** bucket S3 versionado y cifrado, con bloqueo nativo del estado.
+* **Secretos fuera de git:** `terraform.tfvars` y `backend.hcl` no se versionan (hay ficheros `.example`), y las credenciales de AWS son temporales (`aws login`).
+
+El despliegue, el experimento de *drift* y reconciliación y la verificación de apagado están documentados, con trazas y capturas, en [`docs/hito3/README.md`](docs/hito3/README.md).

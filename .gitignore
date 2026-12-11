@@ -46,3 +46,7 @@ loadtest/results/
 *.swp
 .DS_Store
 Thumbs.db
+
+# ---- Terraform (configuración local con datos de la cuenta) ----
+infra/backend.hcl
+*.tfplan

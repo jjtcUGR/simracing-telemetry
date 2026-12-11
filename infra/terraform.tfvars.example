@@ -1,0 +1,13 @@
+# Copia este fichero a terraform.tfvars y pon tus valores. terraform.tfvars NO se sube a git.
+#   cp terraform.tfvars.example terraform.tfvars
+
+# Tu IP pública con /32 (consúltala con: curl https://checkip.amazonaws.com)
+ssh_cidr_permitido = "203.0.113.10/32"
+
+# Contenido de tu clave pública SSH (cat ~/.ssh/id_ed25519.pub)
+clave_publica_ssh = "ssh-ed25519 AAAA... tu-correo@ejemplo.com"
+
+# Opcionales (tienen valor por defecto en variables.tf)
+# region                = "eu-north-1"
+# tipo_instancia        = "t3.small"
+# tamano_disco_datos_gb = 20

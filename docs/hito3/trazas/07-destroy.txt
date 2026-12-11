@@ -1,0 +1,867 @@
+$ terraform destroy
+module.computo.data.aws_ami.ubuntu: Reading...
+module.computo.aws_key_pair.admin: Refreshing state... [id=simracing-telemetry-admin]
+module.red.aws_vpc.principal: Refreshing state... [id=vpc-0225a30177486f5b2]
+module.persistencia.aws_ebs_volume.datos: Refreshing state... [id=vol-029ba99dc048b891c]
+module.computo.data.aws_ami.ubuntu: Read complete after 1s [id=ami-086cdc5fb4423be9f]
+module.red.aws_internet_gateway.principal: Refreshing state... [id=igw-00f7681a2bfdcda62]
+module.red.aws_route_table.privada: Refreshing state... [id=rtb-0abfa59dc1ddc97d6]
+module.red.aws_route_table.publica: Refreshing state... [id=rtb-0469690173e249052]
+module.red.aws_subnet.privada: Refreshing state... [id=subnet-0a4201ff0cf58fef6]
+module.red.aws_subnet.publica: Refreshing state... [id=subnet-0e967e544bb3f96ec]
+module.red.aws_security_group.datos: Refreshing state... [id=sg-0691f7ce28aa1580d]
+module.red.aws_security_group.aplicacion: Refreshing state... [id=sg-094f633902d60df8c]
+module.red.aws_route.publica_a_internet: Refreshing state... [id=r-rtb-0469690173e2490521080289494]
+module.red.aws_route_table_association.privada: Refreshing state... [id=rtbassoc-0ea077efc3b499288]
+module.red.aws_route_table_association.publica: Refreshing state... [id=rtbassoc-07a172863cbff25d2]
+module.red.aws_vpc_security_group_egress_rule.aplicacion_a_mongo: Refreshing state... [id=sgr-06c7d31500cfad988]
+module.red.aws_vpc_security_group_egress_rule.aplicacion_https: Refreshing state... [id=sgr-075fa2bb6d66b9d4f]
+module.red.aws_vpc_security_group_ingress_rule.datos_mongo: Refreshing state... [id=sgr-03585c2b2d1fc1e06]
+module.red.aws_vpc_security_group_egress_rule.aplicacion_http: Refreshing state... [id=sgr-0328d87a33baaf81f]
+module.red.aws_vpc_security_group_ingress_rule.ssh_admin: Refreshing state... [id=sgr-0e04871953d9d051e]
+module.red.aws_vpc_security_group_ingress_rule.datos_redis: Refreshing state... [id=sgr-0a3e4d2db36dff8c9]
+module.red.aws_vpc_security_group_egress_rule.aplicacion_a_redis: Refreshing state... [id=sgr-0161c8fb340bcf3bf]
+module.red.aws_vpc_security_group_ingress_rule.api["8001"]: Refreshing state... [id=sgr-00dca918fa8437e25]
+module.red.aws_vpc_security_group_ingress_rule.api["8002"]: Refreshing state... [id=sgr-0d4cbbdd00850df35]
+module.computo.aws_instance.aplicacion: Refreshing state... [id=i-028909561e0f37862]
+module.computo.aws_volume_attachment.datos: Refreshing state... [id=vai-3672529323]
+
+Terraform used the selected providers to generate the following execution
+plan. Resource actions are indicated with the following symbols:
+  - destroy
+
+Terraform will perform the following actions:
+
+  # module.computo.aws_instance.aplicacion will be destroyed
+  - resource "aws_instance" "aplicacion" {
+      - ami                                  = "ami-086cdc5fb4423be9f" -> null
+      - arn                                  = "arn:aws:ec2:eu-north-1:<ID_CUENTA>:instance/i-028909561e0f37862" -> null
+      - associate_public_ip_address          = true -> null
+      - availability_zone                    = "eu-north-1a" -> null
+      - disable_api_stop                     = false -> null
+      - disable_api_termination              = false -> null
+      - ebs_optimized                        = false -> null
+      - force_destroy                        = false -> null
+      - get_password_data                    = false -> null
+      - hibernation                          = false -> null
+      - id                                   = "i-028909561e0f37862" -> null
+      - instance_initiated_shutdown_behavior = "stop" -> null
+      - instance_state                       = "running" -> null
+      - instance_type                        = "t3.small" -> null
+      - ipv6_address_count                   = 0 -> null
+      - ipv6_addresses                       = [] -> null
+      - key_name                             = "simracing-telemetry-admin" -> null
+      - monitoring                           = false -> null
+      - placement_partition_number           = 0 -> null
+      - primary_network_interface_id         = "eni-089a77927a0ea2d73" -> null
+      - private_dns                          = "ip-10-20-1-184.eu-north-1.compute.internal" -> null
+      - private_ip                           = "10.20.1.184" -> null
+      - public_dns                           = "ec2-16-171-240-230.eu-north-1.compute.amazonaws.com" -> null
+      - public_ip                            = "16.171.240.230" -> null
+      - region                               = "eu-north-1" -> null
+      - secondary_private_ips                = [] -> null
+      - security_groups                      = [] -> null
+      - source_dest_check                    = true -> null
+      - subnet_id                            = "subnet-0e967e544bb3f96ec" -> null
+      - tags                                 = {
+          - "Name" = "simracing-telemetry-aplicacion"
+        } -> null
+      - tags_all                             = {
+          - "Gestion"  = "terraform"
+          - "Name"     = "simracing-telemetry-aplicacion"
+          - "Proyecto" = "simracing-telemetry"
+        } -> null
+      - tenancy                              = "default" -> null
+      - user_data                            = <<-EOT
+            #!/bin/bash
+            # Primer arranque de la instancia (cloud-init). Registro en /var/log/arranque.log
+            set -euxo pipefail
+            exec > >(tee -a /var/log/arranque.log) 2>&1
+            
+            # 1. Esperar al disco EBS de datos (se conecta justo después de crear la instancia)
+            DISCO="/dev/disk/by-id/nvme-Amazon_Elastic_Block_Store_vol029ba99dc048b891c"
+            for _ in $(seq 1 60); do [ -e "$DISCO" ] && break; sleep 5; done
+            [ -e "$DISCO" ]
+            
+            # 2. Formatearlo solo si está vacío (si ya tiene datos, se conservan) y montarlo en /srv/datos
+            if ! blkid "$DISCO"; then
+              mkfs.ext4 -L datos "$DISCO"
+            fi
+            mkdir -p /srv/datos
+            grep -q "LABEL=datos" /etc/fstab || echo "LABEL=datos /srv/datos ext4 defaults,nofail 0 2" >> /etc/fstab
+            mount -a
+            
+            # 3. Docker guarda imágenes y volúmenes (MongoDB, Redis) en el disco de datos
+            mkdir -p /etc/docker /srv/datos/docker
+            echo '{"data-root": "/srv/datos/docker"}' > /etc/docker/daemon.json
+            
+            # 4. Instalar Docker y Compose desde los repositorios de Ubuntu
+            export DEBIAN_FRONTEND=noninteractive
+            apt-get update
+            apt-get install -y docker.io docker-compose-v2
+            systemctl enable --now docker
+            usermod -aG docker ubuntu
+            
+            echo "ARRANQUE COMPLETADO"
+        EOT -> null
+      - user_data_replace_on_change          = false -> null
+      - vpc_security_group_ids               = [
+          - "sg-094f633902d60df8c",
+        ] -> null
+        # (8 unchanged attributes hidden)
+
+      - capacity_reservation_specification {
+          - capacity_reservation_preference = "open" -> null
+        }
+
+      - cpu_options {
+          - core_count            = 1 -> null
+          - threads_per_core      = 2 -> null
+            # (2 unchanged attributes hidden)
+        }
+
+      - credit_specification {
+          - cpu_credits = "standard" -> null
+        }
+
+      - ebs_block_device {
+          - delete_on_termination = false -> null
+          - device_name           = "/dev/sdf" -> null
+          - encrypted             = true -> null
+          - iops                  = 3000 -> null
+          - kms_key_id            = "arn:aws:kms:eu-north-1:<ID_CUENTA>:key/c5406086-d6bb-41c9-b155-55132dbbca4c" -> null
+          - tags                  = {
+              - "Gestion"  = "terraform"
+              - "Name"     = "simracing-telemetry-datos"
+              - "Proyecto" = "simracing-telemetry"
+            } -> null
+          - tags_all              = {
+              - "Gestion"  = "terraform"
+              - "Name"     = "simracing-telemetry-datos"
+              - "Proyecto" = "simracing-telemetry"
+            } -> null
+          - throughput            = 125 -> null
+          - volume_id             = "vol-029ba99dc048b891c" -> null
+          - volume_size           = 20 -> null
+          - volume_type           = "gp3" -> null
+            # (1 unchanged attribute hidden)
+        }
+
+      - enclave_options {
+          - enabled = false -> null
+        }
+
+      - maintenance_options {
+          - auto_recovery = "default" -> null
+        }
+
+      - metadata_options {
+          - http_endpoint               = "enabled" -> null
+          - http_protocol_ipv6          = "disabled" -> null
+          - http_put_response_hop_limit = 2 -> null
+          - http_tokens                 = "required" -> null
+          - instance_metadata_tags      = "disabled" -> null
+        }
+
+      - primary_network_interface {
+          - delete_on_termination = true -> null
+          - network_interface_id  = "eni-089a77927a0ea2d73" -> null
+        }
+
+      - private_dns_name_options {
+          - enable_resource_name_dns_a_record    = false -> null
+          - enable_resource_name_dns_aaaa_record = false -> null
+          - hostname_type                        = "ip-name" -> null
+        }
+
+      - root_block_device {
+          - delete_on_termination = true -> null
+          - device_name           = "/dev/sda1" -> null
+          - encrypted             = true -> null
+          - iops                  = 3000 -> null
+          - kms_key_id            = "arn:aws:kms:eu-north-1:<ID_CUENTA>:key/c5406086-d6bb-41c9-b155-55132dbbca4c" -> null
+          - tags                  = {} -> null
+          - tags_all              = {
+              - "Gestion"  = "terraform"
+              - "Proyecto" = "simracing-telemetry"
+            } -> null
+          - throughput            = 125 -> null
+          - volume_id             = "vol-0a3f4b727b6d09be4" -> null
+          - volume_size           = 10 -> null
+          - volume_type           = "gp3" -> null
+        }
+    }
+
+  # module.computo.aws_key_pair.admin will be destroyed
+  - resource "aws_key_pair" "admin" {
+      - arn             = "arn:aws:ec2:eu-north-1:<ID_CUENTA>:key-pair/simracing-telemetry-admin" -> null
+      - fingerprint     = "oaKaHpoXc2hxpUpnmO4lk7hOZXt3UingADWCgDZsPUY=" -> null
+      - id              = "simracing-telemetry-admin" -> null
+      - key_name        = "simracing-telemetry-admin" -> null
+      - key_pair_id     = "key-0ab555b865ea3e073" -> null
+      - key_type        = "ed25519" -> null
+      - public_key      = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIE7t+2LJ+7jTM7XGc9yOEzil4jKoDdzOc3lqw9PAa+1m jjtc0005@gmail.com" -> null
+      - region          = "eu-north-1" -> null
+      - tags            = {} -> null
+      - tags_all        = {
+          - "Gestion"  = "terraform"
+          - "Proyecto" = "simracing-telemetry"
+        } -> null
+        # (1 unchanged attribute hidden)
+    }
+
+  # module.computo.aws_volume_attachment.datos will be destroyed
+  - resource "aws_volume_attachment" "datos" {
+      - device_name = "/dev/sdf" -> null
+      - id          = "vai-3672529323" -> null
+      - instance_id = "i-028909561e0f37862" -> null
+      - region      = "eu-north-1" -> null
+      - volume_id   = "vol-029ba99dc048b891c" -> null
+    }
+
+  # module.persistencia.aws_ebs_volume.datos will be destroyed
+  - resource "aws_ebs_volume" "datos" {
+      - arn                        = "arn:aws:ec2:eu-north-1:<ID_CUENTA>:volume/vol-029ba99dc048b891c" -> null
+      - availability_zone          = "eu-north-1a" -> null
+      - create_time                = "2026-12-09T18:53:01Z" -> null
+      - encrypted                  = true -> null
+      - final_snapshot             = false -> null
+      - id                         = "vol-029ba99dc048b891c" -> null
+      - iops                       = 3000 -> null
+      - kms_key_id                 = "arn:aws:kms:eu-north-1:<ID_CUENTA>:key/c5406086-d6bb-41c9-b155-55132dbbca4c" -> null
+      - multi_attach_enabled       = false -> null
+      - region                     = "eu-north-1" -> null
+      - size                       = 20 -> null
+      - tags                       = {
+          - "Name" = "simracing-telemetry-datos"
+        } -> null
+      - tags_all                   = {
+          - "Gestion"  = "terraform"
+          - "Name"     = "simracing-telemetry-datos"
+          - "Proyecto" = "simracing-telemetry"
+        } -> null
+      - throughput                 = 125 -> null
+      - type                       = "gp3" -> null
+      - volume_initialization_rate = 0 -> null
+        # (2 unchanged attributes hidden)
+    }
+
+  # module.red.aws_internet_gateway.principal will be destroyed
+  - resource "aws_internet_gateway" "principal" {
+      - arn      = "arn:aws:ec2:eu-north-1:<ID_CUENTA>:internet-gateway/igw-00f7681a2bfdcda62" -> null
+      - id       = "igw-00f7681a2bfdcda62" -> null
+      - owner_id = "<ID_CUENTA>" -> null
+      - region   = "eu-north-1" -> null
+      - tags     = {
+          - "Name" = "simracing-telemetry-igw"
+        } -> null
+      - tags_all = {
+          - "Gestion"  = "terraform"
+          - "Name"     = "simracing-telemetry-igw"
+          - "Proyecto" = "simracing-telemetry"
+        } -> null
+      - vpc_id   = "vpc-0225a30177486f5b2" -> null
+    }
+
+  # module.red.aws_route.publica_a_internet will be destroyed
+  - resource "aws_route" "publica_a_internet" {
+      - destination_cidr_block      = "0.0.0.0/0" -> null
+      - gateway_id                  = "igw-00f7681a2bfdcda62" -> null
+      - id                          = "r-rtb-0469690173e2490521080289494" -> null
+      - igw_firewall                = [] -> null
+      - origin                      = "CreateRoute" -> null
+      - region                      = "eu-north-1" -> null
+      - route_table_id              = "rtb-0469690173e249052" -> null
+      - state                       = "active" -> null
+        # (14 unchanged attributes hidden)
+    }
+
+  # module.red.aws_route_table.privada will be destroyed
+  - resource "aws_route_table" "privada" {
+      - arn              = "arn:aws:ec2:eu-north-1:<ID_CUENTA>:route-table/rtb-0abfa59dc1ddc97d6" -> null
+      - id               = "rtb-0abfa59dc1ddc97d6" -> null
+      - owner_id         = "<ID_CUENTA>" -> null
+      - propagating_vgws = [] -> null
+      - region           = "eu-north-1" -> null
+      - route            = [] -> null
+      - tags             = {
+          - "Name" = "simracing-telemetry-rutas-privada"
+        } -> null
+      - tags_all         = {
+          - "Gestion"  = "terraform"
+          - "Name"     = "simracing-telemetry-rutas-privada"
+          - "Proyecto" = "simracing-telemetry"
+        } -> null
+      - vpc_id           = "vpc-0225a30177486f5b2" -> null
+    }
+
+  # module.red.aws_route_table.publica will be destroyed
+  - resource "aws_route_table" "publica" {
+      - arn              = "arn:aws:ec2:eu-north-1:<ID_CUENTA>:route-table/rtb-0469690173e249052" -> null
+      - id               = "rtb-0469690173e249052" -> null
+      - owner_id         = "<ID_CUENTA>" -> null
+      - propagating_vgws = [] -> null
+      - region           = "eu-north-1" -> null
+      - route            = [
+          - {
+              - cidr_block                 = "0.0.0.0/0"
+              - gateway_id                 = "igw-00f7681a2bfdcda62"
+                # (12 unchanged attributes hidden)
+            },
+        ] -> null
+      - tags             = {
+          - "Name" = "simracing-telemetry-rutas-publica"
+        } -> null
+      - tags_all         = {
+          - "Gestion"  = "terraform"
+          - "Name"     = "simracing-telemetry-rutas-publica"
+          - "Proyecto" = "simracing-telemetry"
+        } -> null
+      - vpc_id           = "vpc-0225a30177486f5b2" -> null
+    }
+
+  # module.red.aws_route_table_association.privada will be destroyed
+  - resource "aws_route_table_association" "privada" {
+      - id             = "rtbassoc-0ea077efc3b499288" -> null
+      - region         = "eu-north-1" -> null
+      - route_table_id = "rtb-0abfa59dc1ddc97d6" -> null
+      - subnet_id      = "subnet-0a4201ff0cf58fef6" -> null
+        # (1 unchanged attribute hidden)
+    }
+
+  # module.red.aws_route_table_association.publica will be destroyed
+  - resource "aws_route_table_association" "publica" {
+      - id             = "rtbassoc-07a172863cbff25d2" -> null
+      - region         = "eu-north-1" -> null
+      - route_table_id = "rtb-0469690173e249052" -> null
+      - subnet_id      = "subnet-0e967e544bb3f96ec" -> null
+        # (1 unchanged attribute hidden)
+    }
+
+  # module.red.aws_security_group.aplicacion will be destroyed
+  - resource "aws_security_group" "aplicacion" {
+      - arn                    = "arn:aws:ec2:eu-north-1:<ID_CUENTA>:security-group/sg-094f633902d60df8c" -> null
+      - description            = "APIs publicas y SSH solo desde la IP del administrador" -> null
+      - egress                 = [
+          - {
+              - cidr_blocks      = [
+                  - "0.0.0.0/0",
+                ]
+              - description      = "HTTP saliente (repositorios de paquetes de Ubuntu)"
+              - from_port        = 80
+              - ipv6_cidr_blocks = []
+              - prefix_list_ids  = []
+              - protocol         = "tcp"
+              - security_groups  = []
+              - self             = false
+              - to_port          = 80
+            },
+          - {
+              - cidr_blocks      = [
+                  - "0.0.0.0/0",
+                ]
+              - description      = "HTTPS saliente (imagenes de GHCR, paquetes)"
+              - from_port        = 443
+              - ipv6_cidr_blocks = []
+              - prefix_list_ids  = []
+              - protocol         = "tcp"
+              - security_groups  = []
+              - self             = false
+              - to_port          = 443
+            },
+          - {
+              - cidr_blocks      = []
+              - description      = "MongoDB en la capa de datos"
+              - from_port        = 27017
+              - ipv6_cidr_blocks = []
+              - prefix_list_ids  = []
+              - protocol         = "tcp"
+              - security_groups  = [
+                  - "sg-0691f7ce28aa1580d",
+                ]
+              - self             = false
+              - to_port          = 27017
+            },
+          - {
+              - cidr_blocks      = []
+              - description      = "Redis en la capa de datos"
+              - from_port        = 6379
+              - ipv6_cidr_blocks = []
+              - prefix_list_ids  = []
+              - protocol         = "tcp"
+              - security_groups  = [
+                  - "sg-0691f7ce28aa1580d",
+                ]
+              - self             = false
+              - to_port          = 6379
+            },
+        ] -> null
+      - id                     = "sg-094f633902d60df8c" -> null
+      - ingress                = [
+          - {
+              - cidr_blocks      = [
+                  - "0.0.0.0/0",
+                ]
+              - description      = "API publica en el puerto 8001"
+              - from_port        = 8001
+              - ipv6_cidr_blocks = []
+              - prefix_list_ids  = []
+              - protocol         = "tcp"
+              - security_groups  = []
+              - self             = false
+              - to_port          = 8001
+            },
+          - {
+              - cidr_blocks      = [
+                  - "0.0.0.0/0",
+                ]
+              - description      = "API publica en el puerto 8002"
+              - from_port        = 8002
+              - ipv6_cidr_blocks = []
+              - prefix_list_ids  = []
+              - protocol         = "tcp"
+              - security_groups  = []
+              - self             = false
+              - to_port          = 8002
+            },
+          - {
+              - cidr_blocks      = [
+                  - "<TU_IP>/32",
+                ]
+              - description      = "SSH solo desde la IP del administrador"
+              - from_port        = 22
+              - ipv6_cidr_blocks = []
+              - prefix_list_ids  = []
+              - protocol         = "tcp"
+              - security_groups  = []
+              - self             = false
+              - to_port          = 22
+            },
+        ] -> null
+      - name                   = "simracing-telemetry-sg-aplicacion" -> null
+      - owner_id               = "<ID_CUENTA>" -> null
+      - region                 = "eu-north-1" -> null
+      - revoke_rules_on_delete = false -> null
+      - tags                   = {
+          - "Name" = "simracing-telemetry-sg-aplicacion"
+        } -> null
+      - tags_all               = {
+          - "Gestion"  = "terraform"
+          - "Name"     = "simracing-telemetry-sg-aplicacion"
+          - "Proyecto" = "simracing-telemetry"
+        } -> null
+      - vpc_id                 = "vpc-0225a30177486f5b2" -> null
+        # (1 unchanged attribute hidden)
+    }
+
+  # module.red.aws_security_group.datos will be destroyed
+  - resource "aws_security_group" "datos" {
+      - arn                    = "arn:aws:ec2:eu-north-1:<ID_CUENTA>:security-group/sg-0691f7ce28aa1580d" -> null
+      - description            = "MongoDB y Redis: solo accesibles desde la aplicacion" -> null
+      - egress                 = [] -> null
+      - id                     = "sg-0691f7ce28aa1580d" -> null
+      - ingress                = [
+          - {
+              - cidr_blocks      = []
+              - description      = "MongoDB solo desde la aplicacion"
+              - from_port        = 27017
+              - ipv6_cidr_blocks = []
+              - prefix_list_ids  = []
+              - protocol         = "tcp"
+              - security_groups  = [
+                  - "sg-094f633902d60df8c",
+                ]
+              - self             = false
+              - to_port          = 27017
+            },
+          - {
+              - cidr_blocks      = []
+              - description      = "Redis solo desde la aplicacion"
+              - from_port        = 6379
+              - ipv6_cidr_blocks = []
+              - prefix_list_ids  = []
+              - protocol         = "tcp"
+              - security_groups  = [
+                  - "sg-094f633902d60df8c",
+                ]
+              - self             = false
+              - to_port          = 6379
+            },
+        ] -> null
+      - name                   = "simracing-telemetry-sg-datos" -> null
+      - owner_id               = "<ID_CUENTA>" -> null
+      - region                 = "eu-north-1" -> null
+      - revoke_rules_on_delete = false -> null
+      - tags                   = {
+          - "Name" = "simracing-telemetry-sg-datos"
+        } -> null
+      - tags_all               = {
+          - "Gestion"  = "terraform"
+          - "Name"     = "simracing-telemetry-sg-datos"
+          - "Proyecto" = "simracing-telemetry"
+        } -> null
+      - vpc_id                 = "vpc-0225a30177486f5b2" -> null
+        # (1 unchanged attribute hidden)
+    }
+
+  # module.red.aws_subnet.privada will be destroyed
+  - resource "aws_subnet" "privada" {
+      - arn                                            = "arn:aws:ec2:eu-north-1:<ID_CUENTA>:subnet/subnet-0a4201ff0cf58fef6" -> null
+      - assign_ipv6_address_on_creation                = false -> null
+      - availability_zone                              = "eu-north-1a" -> null
+      - availability_zone_id                           = "eun1-az1" -> null
+      - cidr_block                                     = "10.20.2.0/24" -> null
+      - enable_dns64                                   = false -> null
+      - enable_lni_at_device_index                     = 0 -> null
+      - enable_resource_name_dns_a_record_on_launch    = false -> null
+      - enable_resource_name_dns_aaaa_record_on_launch = false -> null
+      - id                                             = "subnet-0a4201ff0cf58fef6" -> null
+      - ipv6_native                                    = false -> null
+      - map_customer_owned_ip_on_launch                = false -> null
+      - map_public_ip_on_launch                        = false -> null
+      - owner_id                                       = "<ID_CUENTA>" -> null
+      - private_dns_hostname_type_on_launch            = "ip-name" -> null
+      - region                                         = "eu-north-1" -> null
+      - tags                                           = {
+          - "Name" = "simracing-telemetry-subred-privada"
+          - "Tipo" = "privada"
+        } -> null
+      - tags_all                                       = {
+          - "Gestion"  = "terraform"
+          - "Name"     = "simracing-telemetry-subred-privada"
+          - "Proyecto" = "simracing-telemetry"
+          - "Tipo"     = "privada"
+        } -> null
+      - vpc_id                                         = "vpc-0225a30177486f5b2" -> null
+        # (5 unchanged attributes hidden)
+    }
+
+  # module.red.aws_subnet.publica will be destroyed
+  - resource "aws_subnet" "publica" {
+      - arn                                            = "arn:aws:ec2:eu-north-1:<ID_CUENTA>:subnet/subnet-0e967e544bb3f96ec" -> null
+      - assign_ipv6_address_on_creation                = false -> null
+      - availability_zone                              = "eu-north-1a" -> null
+      - availability_zone_id                           = "eun1-az1" -> null
+      - cidr_block                                     = "10.20.1.0/24" -> null
+      - enable_dns64                                   = false -> null
+      - enable_lni_at_device_index                     = 0 -> null
+      - enable_resource_name_dns_a_record_on_launch    = false -> null
+      - enable_resource_name_dns_aaaa_record_on_launch = false -> null
+      - id                                             = "subnet-0e967e544bb3f96ec" -> null
+      - ipv6_native                                    = false -> null
+      - map_customer_owned_ip_on_launch                = false -> null
+      - map_public_ip_on_launch                        = false -> null
+      - owner_id                                       = "<ID_CUENTA>" -> null
+      - private_dns_hostname_type_on_launch            = "ip-name" -> null
+      - region                                         = "eu-north-1" -> null
+      - tags                                           = {
+          - "Name" = "simracing-telemetry-subred-publica"
+          - "Tipo" = "publica"
+        } -> null
+      - tags_all                                       = {
+          - "Gestion"  = "terraform"
+          - "Name"     = "simracing-telemetry-subred-publica"
+          - "Proyecto" = "simracing-telemetry"
+          - "Tipo"     = "publica"
+        } -> null
+      - vpc_id                                         = "vpc-0225a30177486f5b2" -> null
+        # (5 unchanged attributes hidden)
+    }
+
+  # module.red.aws_vpc.principal will be destroyed
+  - resource "aws_vpc" "principal" {
+      - arn                                  = "arn:aws:ec2:eu-north-1:<ID_CUENTA>:vpc/vpc-0225a30177486f5b2" -> null
+      - assign_generated_ipv6_cidr_block     = false -> null
+      - cidr_block                           = "10.20.0.0/16" -> null
+      - default_network_acl_id               = "acl-0c277da41d8025dca" -> null
+      - default_route_table_id               = "rtb-0e4de2f8d4a94e1ff" -> null
+      - default_security_group_id            = "sg-0cb4c1c6fd3f7b87c" -> null
+      - dhcp_options_id                      = "dopt-04b99891525196a6e" -> null
+      - enable_dns_hostnames                 = true -> null
+      - enable_dns_support                   = true -> null
+      - enable_network_address_usage_metrics = false -> null
+      - id                                   = "vpc-0225a30177486f5b2" -> null
+      - instance_tenancy                     = "default" -> null
+      - ipv6_netmask_length                  = 0 -> null
+      - main_route_table_id                  = "rtb-0e4de2f8d4a94e1ff" -> null
+      - network_firewall_association         = [] -> null
+      - owner_id                             = "<ID_CUENTA>" -> null
+      - region                               = "eu-north-1" -> null
+      - tags                                 = {
+          - "Name" = "simracing-telemetry-vpc"
+        } -> null
+      - tags_all                             = {
+          - "Gestion"  = "terraform"
+          - "Name"     = "simracing-telemetry-vpc"
+          - "Proyecto" = "simracing-telemetry"
+        } -> null
+        # (4 unchanged attributes hidden)
+    }
+
+  # module.red.aws_vpc_security_group_egress_rule.aplicacion_a_mongo will be destroyed
+  - resource "aws_vpc_security_group_egress_rule" "aplicacion_a_mongo" {
+      - arn                          = "arn:aws:ec2:eu-north-1:<ID_CUENTA>:security-group-rule/sgr-06c7d31500cfad988" -> null
+      - description                  = "MongoDB en la capa de datos" -> null
+      - from_port                    = 27017 -> null
+      - id                           = "sgr-06c7d31500cfad988" -> null
+      - ip_protocol                  = "tcp" -> null
+      - referenced_security_group_id = "sg-0691f7ce28aa1580d" -> null
+      - region                       = "eu-north-1" -> null
+      - security_group_id            = "sg-094f633902d60df8c" -> null
+      - security_group_rule_id       = "sgr-06c7d31500cfad988" -> null
+      - tags_all                     = {
+          - "Gestion"  = "terraform"
+          - "Proyecto" = "simracing-telemetry"
+        } -> null
+      - to_port                      = 27017 -> null
+    }
+
+  # module.red.aws_vpc_security_group_egress_rule.aplicacion_a_redis will be destroyed
+  - resource "aws_vpc_security_group_egress_rule" "aplicacion_a_redis" {
+      - arn                          = "arn:aws:ec2:eu-north-1:<ID_CUENTA>:security-group-rule/sgr-0161c8fb340bcf3bf" -> null
+      - description                  = "Redis en la capa de datos" -> null
+      - from_port                    = 6379 -> null
+      - id                           = "sgr-0161c8fb340bcf3bf" -> null
+      - ip_protocol                  = "tcp" -> null
+      - referenced_security_group_id = "sg-0691f7ce28aa1580d" -> null
+      - region                       = "eu-north-1" -> null
+      - security_group_id            = "sg-094f633902d60df8c" -> null
+      - security_group_rule_id       = "sgr-0161c8fb340bcf3bf" -> null
+      - tags_all                     = {
+          - "Gestion"  = "terraform"
+          - "Proyecto" = "simracing-telemetry"
+        } -> null
+      - to_port                      = 6379 -> null
+    }
+
+  # module.red.aws_vpc_security_group_egress_rule.aplicacion_http will be destroyed
+  - resource "aws_vpc_security_group_egress_rule" "aplicacion_http" {
+      - arn                    = "arn:aws:ec2:eu-north-1:<ID_CUENTA>:security-group-rule/sgr-0328d87a33baaf81f" -> null
+      - cidr_ipv4              = "0.0.0.0/0" -> null
+      - description            = "HTTP saliente (repositorios de paquetes de Ubuntu)" -> null
+      - from_port              = 80 -> null
+      - id                     = "sgr-0328d87a33baaf81f" -> null
+      - ip_protocol            = "tcp" -> null
+      - region                 = "eu-north-1" -> null
+      - security_group_id      = "sg-094f633902d60df8c" -> null
+      - security_group_rule_id = "sgr-0328d87a33baaf81f" -> null
+      - tags_all               = {
+          - "Gestion"  = "terraform"
+          - "Proyecto" = "simracing-telemetry"
+        } -> null
+      - to_port                = 80 -> null
+    }
+
+  # module.red.aws_vpc_security_group_egress_rule.aplicacion_https will be destroyed
+  - resource "aws_vpc_security_group_egress_rule" "aplicacion_https" {
+      - arn                    = "arn:aws:ec2:eu-north-1:<ID_CUENTA>:security-group-rule/sgr-075fa2bb6d66b9d4f" -> null
+      - cidr_ipv4              = "0.0.0.0/0" -> null
+      - description            = "HTTPS saliente (imagenes de GHCR, paquetes)" -> null
+      - from_port              = 443 -> null
+      - id                     = "sgr-075fa2bb6d66b9d4f" -> null
+      - ip_protocol            = "tcp" -> null
+      - region                 = "eu-north-1" -> null
+      - security_group_id      = "sg-094f633902d60df8c" -> null
+      - security_group_rule_id = "sgr-075fa2bb6d66b9d4f" -> null
+      - tags_all               = {
+          - "Gestion"  = "terraform"
+          - "Proyecto" = "simracing-telemetry"
+        } -> null
+      - to_port                = 443 -> null
+    }
+
+  # module.red.aws_vpc_security_group_ingress_rule.api["8001"] will be destroyed
+  - resource "aws_vpc_security_group_ingress_rule" "api" {
+      - arn                    = "arn:aws:ec2:eu-north-1:<ID_CUENTA>:security-group-rule/sgr-00dca918fa8437e25" -> null
+      - cidr_ipv4              = "0.0.0.0/0" -> null
+      - description            = "API publica en el puerto 8001" -> null
+      - from_port              = 8001 -> null
+      - id                     = "sgr-00dca918fa8437e25" -> null
+      - ip_protocol            = "tcp" -> null
+      - region                 = "eu-north-1" -> null
+      - security_group_id      = "sg-094f633902d60df8c" -> null
+      - security_group_rule_id = "sgr-00dca918fa8437e25" -> null
+      - tags                   = {
+          - "Name" = "api-8001"
+        } -> null
+      - tags_all               = {
+          - "Gestion"  = "terraform"
+          - "Name"     = "api-8001"
+          - "Proyecto" = "simracing-telemetry"
+        } -> null
+      - to_port                = 8001 -> null
+    }
+
+  # module.red.aws_vpc_security_group_ingress_rule.api["8002"] will be destroyed
+  - resource "aws_vpc_security_group_ingress_rule" "api" {
+      - arn                    = "arn:aws:ec2:eu-north-1:<ID_CUENTA>:security-group-rule/sgr-0d4cbbdd00850df35" -> null
+      - cidr_ipv4              = "0.0.0.0/0" -> null
+      - description            = "API publica en el puerto 8002" -> null
+      - from_port              = 8002 -> null
+      - id                     = "sgr-0d4cbbdd00850df35" -> null
+      - ip_protocol            = "tcp" -> null
+      - region                 = "eu-north-1" -> null
+      - security_group_id      = "sg-094f633902d60df8c" -> null
+      - security_group_rule_id = "sgr-0d4cbbdd00850df35" -> null
+      - tags                   = {
+          - "Name" = "api-8002"
+        } -> null
+      - tags_all               = {
+          - "Gestion"  = "terraform"
+          - "Name"     = "api-8002"
+          - "Proyecto" = "simracing-telemetry"
+        } -> null
+      - to_port                = 8002 -> null
+    }
+
+  # module.red.aws_vpc_security_group_ingress_rule.datos_mongo will be destroyed
+  - resource "aws_vpc_security_group_ingress_rule" "datos_mongo" {
+      - arn                          = "arn:aws:ec2:eu-north-1:<ID_CUENTA>:security-group-rule/sgr-03585c2b2d1fc1e06" -> null
+      - description                  = "MongoDB solo desde la aplicacion" -> null
+      - from_port                    = 27017 -> null
+      - id                           = "sgr-03585c2b2d1fc1e06" -> null
+      - ip_protocol                  = "tcp" -> null
+      - referenced_security_group_id = "sg-094f633902d60df8c" -> null
+      - region                       = "eu-north-1" -> null
+      - security_group_id            = "sg-0691f7ce28aa1580d" -> null
+      - security_group_rule_id       = "sgr-03585c2b2d1fc1e06" -> null
+      - tags_all                     = {
+          - "Gestion"  = "terraform"
+          - "Proyecto" = "simracing-telemetry"
+        } -> null
+      - to_port                      = 27017 -> null
+    }
+
+  # module.red.aws_vpc_security_group_ingress_rule.datos_redis will be destroyed
+  - resource "aws_vpc_security_group_ingress_rule" "datos_redis" {
+      - arn                          = "arn:aws:ec2:eu-north-1:<ID_CUENTA>:security-group-rule/sgr-0a3e4d2db36dff8c9" -> null
+      - description                  = "Redis solo desde la aplicacion" -> null
+      - from_port                    = 6379 -> null
+      - id                           = "sgr-0a3e4d2db36dff8c9" -> null
+      - ip_protocol                  = "tcp" -> null
+      - referenced_security_group_id = "sg-094f633902d60df8c" -> null
+      - region                       = "eu-north-1" -> null
+      - security_group_id            = "sg-0691f7ce28aa1580d" -> null
+      - security_group_rule_id       = "sgr-0a3e4d2db36dff8c9" -> null
+      - tags_all                     = {
+          - "Gestion"  = "terraform"
+          - "Proyecto" = "simracing-telemetry"
+        } -> null
+      - to_port                      = 6379 -> null
+    }
+
+  # module.red.aws_vpc_security_group_ingress_rule.ssh_admin will be destroyed
+  - resource "aws_vpc_security_group_ingress_rule" "ssh_admin" {
+      - arn                    = "arn:aws:ec2:eu-north-1:<ID_CUENTA>:security-group-rule/sgr-0e04871953d9d051e" -> null
+      - cidr_ipv4              = "<TU_IP>/32" -> null
+      - description            = "SSH solo desde la IP del administrador" -> null
+      - from_port              = 22 -> null
+      - id                     = "sgr-0e04871953d9d051e" -> null
+      - ip_protocol            = "tcp" -> null
+      - region                 = "eu-north-1" -> null
+      - security_group_id      = "sg-094f633902d60df8c" -> null
+      - security_group_rule_id = "sgr-0e04871953d9d051e" -> null
+      - tags                   = {
+          - "Name" = "ssh-admin"
+        } -> null
+      - tags_all               = {
+          - "Gestion"  = "terraform"
+          - "Name"     = "ssh-admin"
+          - "Proyecto" = "simracing-telemetry"
+        } -> null
+      - to_port                = 22 -> null
+    }
+
+Plan: 0 to add, 0 to change, 24 to destroy.
+
+Changes to Outputs:
+  - instancia_id      = "i-028909561e0f37862" -> null
+  - ip_publica        = "16.171.240.230" -> null
+  - sg_aplicacion_id  = "sg-094f633902d60df8c" -> null
+  - ssh               = "ssh ubuntu@16.171.240.230" -> null
+  - subred_privada_id = "subnet-0a4201ff0cf58fef6" -> null
+  - subred_publica_id = "subnet-0e967e544bb3f96ec" -> null
+  - urls_api          = [
+      - "http://16.171.240.230:8001/health",
+      - "http://16.171.240.230:8002/health",
+    ] -> null
+  - volumen_datos_id  = "vol-029ba99dc048b891c" -> null
+  - vpc_id            = "vpc-0225a30177486f5b2" -> null
+module.red.aws_route_table_association.publica: Destroying... [id=rtbassoc-07a172863cbff25d2]
+module.red.aws_route_table_association.privada: Destroying... [id=rtbassoc-0ea077efc3b499288]
+module.red.aws_vpc_security_group_egress_rule.aplicacion_http: Destroying... [id=sgr-0328d87a33baaf81f]
+module.red.aws_vpc_security_group_egress_rule.aplicacion_a_mongo: Destroying... [id=sgr-06c7d31500cfad988]
+module.red.aws_vpc_security_group_ingress_rule.api["8001"]: Destroying... [id=sgr-00dca918fa8437e25]
+module.red.aws_vpc_security_group_egress_rule.aplicacion_https: Destroying... [id=sgr-075fa2bb6d66b9d4f]
+module.red.aws_vpc_security_group_ingress_rule.api["8002"]: Destroying... [id=sgr-0d4cbbdd00850df35]
+module.computo.aws_volume_attachment.datos: Destroying... [id=vai-3672529323]
+module.red.aws_vpc_security_group_ingress_rule.datos_mongo: Destroying... [id=sgr-03585c2b2d1fc1e06]
+module.red.aws_route.publica_a_internet: Destroying... [id=r-rtb-0469690173e2490521080289494]
+module.red.aws_vpc_security_group_egress_rule.aplicacion_http: Destruction complete after 0s
+module.red.aws_vpc_security_group_ingress_rule.datos_redis: Destroying... [id=sgr-0a3e4d2db36dff8c9]
+module.red.aws_route_table_association.privada: Destruction complete after 0s
+module.red.aws_vpc_security_group_ingress_rule.ssh_admin: Destroying... [id=sgr-0e04871953d9d051e]
+module.red.aws_vpc_security_group_egress_rule.aplicacion_https: Destruction complete after 0s
+module.red.aws_vpc_security_group_egress_rule.aplicacion_a_redis: Destroying... [id=sgr-0161c8fb340bcf3bf]
+module.red.aws_vpc_security_group_ingress_rule.api["8002"]: Destruction complete after 0s
+module.red.aws_route_table.privada: Destroying... [id=rtb-0abfa59dc1ddc97d6]
+module.red.aws_route_table_association.publica: Destruction complete after 0s
+module.red.aws_subnet.privada: Destroying... [id=subnet-0a4201ff0cf58fef6]
+module.red.aws_vpc_security_group_ingress_rule.api["8001"]: Destruction complete after 0s
+module.red.aws_vpc_security_group_ingress_rule.datos_mongo: Destruction complete after 0s
+module.red.aws_vpc_security_group_egress_rule.aplicacion_a_mongo: Destruction complete after 0s
+module.red.aws_route.publica_a_internet: Destruction complete after 1s
+module.red.aws_internet_gateway.principal: Destroying... [id=igw-00f7681a2bfdcda62]
+module.red.aws_route_table.publica: Destroying... [id=rtb-0469690173e249052]
+module.red.aws_vpc_security_group_ingress_rule.datos_redis: Destruction complete after 1s
+module.red.aws_vpc_security_group_ingress_rule.ssh_admin: Destruction complete after 1s
+module.red.aws_vpc_security_group_egress_rule.aplicacion_a_redis: Destruction complete after 1s
+module.red.aws_security_group.datos: Destroying... [id=sg-0691f7ce28aa1580d]
+module.red.aws_route_table.privada: Destruction complete after 1s
+module.red.aws_subnet.privada: Destruction complete after 1s
+module.red.aws_route_table.publica: Destruction complete after 0s
+module.red.aws_security_group.datos: Destruction complete after 1s
+module.computo.aws_volume_attachment.datos: Still destroying... [id=vai-3672529323, 00m10s elapsed]
+module.red.aws_internet_gateway.principal: Still destroying... [id=igw-00f7681a2bfdcda62, 00m10s elapsed]
+module.computo.aws_volume_attachment.datos: Destruction complete after 11s
+module.computo.aws_instance.aplicacion: Destroying... [id=i-028909561e0f37862]
+module.red.aws_internet_gateway.principal: Still destroying... [id=igw-00f7681a2bfdcda62, 00m20s elapsed]
+module.computo.aws_instance.aplicacion: Still destroying... [id=i-028909561e0f37862, 00m10s elapsed]
+module.red.aws_internet_gateway.principal: Still destroying... [id=igw-00f7681a2bfdcda62, 00m30s elapsed]
+module.computo.aws_instance.aplicacion: Still destroying... [id=i-028909561e0f37862, 00m20s elapsed]
+module.red.aws_internet_gateway.principal: Destruction complete after 38s
+module.computo.aws_instance.aplicacion: Still destroying... [id=i-028909561e0f37862, 00m30s elapsed]
+module.computo.aws_instance.aplicacion: Destruction complete after 30s
+module.computo.aws_key_pair.admin: Destroying... [id=simracing-telemetry-admin]
+module.persistencia.aws_ebs_volume.datos: Destroying... [id=vol-029ba99dc048b891c]
+module.red.aws_subnet.publica: Destroying... [id=subnet-0e967e544bb3f96ec]
+module.red.aws_security_group.aplicacion: Destroying... [id=sg-094f633902d60df8c]
+module.computo.aws_key_pair.admin: Destruction complete after 0s
+module.red.aws_subnet.publica: Destruction complete after 1s
+module.red.aws_security_group.aplicacion: Destruction complete after 1s
+module.red.aws_vpc.principal: Destroying... [id=vpc-0225a30177486f5b2]
+module.red.aws_vpc.principal: Destruction complete after 1s
+module.persistencia.aws_ebs_volume.datos: Still destroying... [id=vol-029ba99dc048b891c, 00m10s elapsed]
+module.persistencia.aws_ebs_volume.datos: Destruction complete after 11s
+
+Destroy complete! Resources: 24 destroyed.
+
+# Verificación independiente con la CLI de AWS (recursos con la etiqueta Proyecto=simracing-telemetry)
+$ aws ec2 describe-instances --filters Name=tag:Proyecto,Values=simracing-telemetry
+---------------------------------------
+|          DescribeInstances          |
++-------------+-----------------------+
+|   Estado    |       Instancia       |
++-------------+-----------------------+
+|  terminated |  i-028909561e0f37862  |
++-------------+-----------------------+
+$ aws ec2 describe-volumes --filters Name=tag:Proyecto,Values=simracing-telemetry
+volumenes restantes: 0
+$ aws ec2 describe-vpcs --filters Name=tag:Proyecto,Values=simracing-telemetry
+VPCs restantes: 0
+$ aws ec2 describe-security-groups --filters Name=tag:Proyecto,Values=simracing-telemetry
+security groups restantes: 0
+$ aws ec2 describe-addresses
+IPs elasticas: 0
+$ terraform state list
+recursos en el estado: 0

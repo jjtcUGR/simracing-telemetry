@@ -1,0 +1,4 @@
+# Copia este fichero a backend.hcl con el nombre del bucket que crea infra/bootstrap
+# (salida "bucket_estado"). backend.hcl NO se sube a git: contiene el ID de tu cuenta.
+#   terraform init -backend-config=backend.hcl
+bucket = "simracing-tfstate-<ID_DE_CUENTA>-eu-north-1"
