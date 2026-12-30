@@ -1,0 +1,12 @@
+# Inducción manual del drift (fuera de Terraform) y lanzamiento del CD
+
+$ aws ec2 modify-security-group-rules --group-id sg-02f04aea3910b1dcd --security-group-rules \
+    'SecurityGroupRuleId=sgr-082ff63887199ae3b,SecurityGroupRule={IpProtocol=tcp,FromPort=22,ToPort=22,CidrIpv4=0.0.0.0/0,Description="cambio manual (drift)"}'
+{
+    "Return": true
+}
+
+$ aws ec2 describe-security-group-rules --security-group-rule-ids sgr-082ff63887199ae3b --query 'SecurityGroupRules[].[FromPort,CidrIpv4,Description]' --output text
+22	0.0.0.0/0	cambio manual (drift)
+
+$ gh workflow run cd.yml --ref main
