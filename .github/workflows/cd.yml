@@ -221,7 +221,6 @@ jobs:
 
       - name: Desplegar (los secretos viajan por la entrada estándar, nunca a disco en el runner)
         env:
-          MONGO_USUARIO: ${{ secrets.MONGO_USUARIO }}
           MONGO_PASSWORD: ${{ secrets.MONGO_PASSWORD }}
           REDIS_PASSWORD: ${{ secrets.REDIS_PASSWORD }}
           API_TOKENS: ${{ secrets.API_TOKENS }}
@@ -229,7 +228,7 @@ jobs:
         run: |
           # shellcheck disable=SC2029 # $TAG se expande aquí a propósito (el script la valida en la máquina)
           printf '%s\n' \
-            "MONGO_USUARIO=$MONGO_USUARIO" \
+            "MONGO_USUARIO=simracing" \
             "MONGO_PASSWORD=$MONGO_PASSWORD" \
             "MONGO_DB=simracing" \
             "REDIS_PASSWORD=$REDIS_PASSWORD" \

@@ -21,6 +21,16 @@ variable "repositorio_github" {
   default     = "jjtcUGR/simracing-telemetry"
 }
 
+# GitHub firma los tokens con "sujeto inmutable": además del nombre lleva los ID numéricos del
+# propietario y del repositorio. Así, si el repositorio se borrase y alguien creara otro con el mismo
+# nombre, no podría asumir los roles. Se consulta con:
+#   gh api repos/<propietario>/<repo>/actions/oidc/customization/sub   (campo sub_claim_prefix)
+variable "prefijo_sub_oidc" {
+  description = "Prefijo del claim 'sub' de los tokens OIDC de este repositorio"
+  type        = string
+  default     = "repo:jjtcUGR@344894916/simracing-telemetry@1450433405"
+}
+
 variable "clave_estado" {
   description = "Ruta, dentro del bucket, del estado de la infraestructura principal (infra/providers.tf)"
   type        = string
