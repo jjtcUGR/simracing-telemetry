@@ -1,0 +1,31 @@
+# Rolling update REAL en producción: merge de la PR #22 → CD #5 (sha-04c26ec → sha-d1ce9c9, versión 0.4.0)
+# Sonda externa desde Internet: GET /health de cada API cada ~0,4 s durante todo el CI + CD.
+
+## Salida de desplegar.sh en la máquina (log del job 'desplegar')
+==> Versión actual: sha-04c26ec · versión nueva: sha-d1ce9c9
+==> Actualizando analisis
+==> Actualizando ingesta
+==> Actualizando busqueda
+==> Desplegada la versión sha-d1ce9c9
+
+## Resultado de la sonda
+puerto 8001: 684 respuestas 200 / 5 sin respuesta
+puerto 8002: 684 respuestas 200 / 5 sin respuesta
+
+## Únicas peticiones sin respuesta (hora UTC+1, puerto, código; 000 = conexión rechazada)
+14:08:28.896 8001 000
+14:08:29.296 8001 000
+14:08:29.691 8001 000
+14:08:30.109 8001 000
+14:08:30.505 8001 000
+14:08:35.264 8002 000
+14:08:35.664 8002 000
+14:08:36.093 8002 000
+14:08:36.487 8002 000
+14:08:36.886 8002 000
+
+→ Ingesta (8001) ~2 s sin servicio mientras se sustituía su contenedor; Búsqueda (8002) ~2 s, 5 s después.
+→ Nunca las dos APIs a la vez. El worker (analisis) se actualizó primero, sin efecto visible.
+
+$ curl http://13.60.2.48:8002/openapi.json | jq .info.version
+"0.4.0"

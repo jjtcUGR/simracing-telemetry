@@ -234,7 +234,18 @@ Prueba funcional desde fuera con un token de producción: 3 sesiones enviadas co
    | :---: | :---: |
    | ![CD verde](capturas/05a-cd-tras-reconciliar.png) | ![RGPD](capturas/05b-cd-rgpd-y-version.png) |
 
-### 7.4 Estado final
+### 7.4 *Rolling update* real en producción
+
+Al hacer *merge* de la PR #22 (versión `0.4.0`), el CD actualizó producción de `sha-04c26ec` a `sha-d1ce9c9`. Durante todo el CI y el CD, una sonda externa consultó `/health` de cada API cada ~0,4 s ([traza](trazas/08-rolling-en-produccion.txt)):
+
+| API | Respuestas 200 | Sin respuesta | Corte |
+| :--- | ---: | ---: | :--- |
+| Ingesta (8001) | 684 | 5 | ~2 s (14:08:28,9 → 14:08:30,5) |
+| Búsqueda (8002) | 684 | 5 | ~2 s (14:08:35,3 → 14:08:36,9) |
+
+Cada API dejó de responder unos 2 segundos mientras se sustituía su contenedor, **nunca las dos a la vez**, y sin ninguna intervención manual. Tras el despliegue, `/openapi.json` informa de la versión `0.4.0`.
+
+### 7.5 Estado final
 
 [Traza](trazas/07-verificacion-final.txt): las dos APIs responden desde Internet con MongoDB y Redis `ok`. La Ingesta rechaza peticiones sin token. El *security group* vuelve a tener solo sus 3 reglas de entrada (SSH a `<TU_IP>/32`, 8001 y 8002), sin ninguna regla temporal. En la máquina, `VERSION` indica la versión desplegada y `.env` solo lo puede leer el usuario `despliegue` (`-rw-------`).
 
