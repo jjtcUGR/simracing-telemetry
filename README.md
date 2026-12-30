@@ -2,7 +2,9 @@
 
 Proyecto de prácticas de la asignatura **Cloud Computing: Fundamentos e Infraestructuras** (Máster en Ingeniería Informática, UGR, curso 2026-27).
 
-> **Estado actual:** Hito 3 — Infraestructura como código con Terraform en AWS y patrón *Reconciler*. Ver [la documentación del hito](docs/hito3/README.md).
+> **Estado actual:** Hito 4 — Despliegue continuo en AWS con auditoría del *Reconciler*, OIDC y RGPD. Ver [la documentación del hito](docs/hito4/README.md).
+>
+> **Aplicación en vivo** (`eu-north-1`): [Ingesta](http://13.60.2.48:8001/docs) · [Búsqueda](http://13.60.2.48:8002/docs)
 
 ## Índice
 1. [Descripción del dominio](#1-descripción-del-dominio)
@@ -20,6 +22,7 @@ Proyecto de prácticas de la asignatura **Cloud Computing: Fundamentos e Infraes
 13. [Integración continua](#13-integración-continua)
 14. [Estructura del repositorio](#14-estructura-del-repositorio)
 15. [Infraestructura como código](#15-infraestructura-como-código)
+16. [Despliegue continuo y seguridad](#16-despliegue-continuo-y-seguridad)
 
 ---
 
@@ -217,8 +220,8 @@ La **puntuación del setup** (0-100) combina un 80 % de ritmo y un 20 % de regul
 | :--- | :--- | :--- |
 | 1 | Definición del proyecto, modelo de negocio y arquitectura | Entregado |
 | 2 | Contenedores, entorno local con Docker Compose e integración continua | Entregado (`v0.2.0`) |
-| 3 | Infraestructura como código con Terraform y patrón *Reconciler* | En curso |
-| 4 | Despliegue continuo, auditoría de *drift* en el pipeline, seguridad y RGPD | Pendiente |
+| 3 | Infraestructura como código con Terraform y patrón *Reconciler* | Entregado (`v0.3.0`) |
+| 4 | Despliegue continuo, auditoría de *drift* en el pipeline, seguridad y RGPD | Entregado (`v0.4.0`) |
 | 5 | Observabilidad, pruebas de carga y *release* v1.0.0 | Pendiente |
 
 ## 11. Entorno local
@@ -306,9 +309,13 @@ services/<servicio>/Dockerfile
 tests/unit/          pruebas sin dependencias externas (dobles en memoria)
 tests/integration/   flujo completo con MongoDB y Redis reales
 tools/simulador.py   generador de sesiones de telemetría
-infra/               Terraform: bootstrap del estado remoto y módulos red, computo y persistencia
+infra/               Terraform: bootstrap del estado remoto, módulos red, computo y persistencia
+infra/acceso/        proveedor OIDC de GitHub y roles IAM del CI (los aplica solo el administrador)
+despliegue/          compose de producción y script de rolling update (se ejecuta en la EC2)
 docs/hito3/          experimento del patrón Reconciler: trazas y capturas
-compose.yaml · .env.example · requirements/ · .github/workflows/ci.yml
+docs/hito4/          despliegue continuo, drift en el pipeline, seguridad y RGPD: trazas y capturas
+compose.yaml · .env.example · requirements/
+.github/workflows/   ci.yml · cd.yml (auditoría + despliegue) · reconciliar.yml (apply con aprobación)
 ```
 
 ## 15. Infraestructura como código
@@ -322,3 +329,14 @@ La infraestructura se define con **Terraform** en [`infra/`](infra) y se desplie
 * **Secretos fuera de git:** `terraform.tfvars` y `backend.hcl` no se versionan (hay ficheros `.example`), y las credenciales de AWS son temporales (`aws login`).
 
 El despliegue, el experimento de *drift* y reconciliación y la verificación de apagado están documentados, con trazas y capturas, en [`docs/hito3/README.md`](docs/hito3/README.md).
+
+## 16. Despliegue continuo y seguridad
+
+Cada cambio que llega a `main` y supera el CI se despliega solo en AWS con [`cd.yml`](.github/workflows/cd.yml):
+
+* **Auditoría del *Reconciler*:** antes de desplegar, `terraform plan -detailed-exitcode` comprueba que la infraestructura real coincide con el código. Si hay *drift* (código 2), el despliegue se **detiene**. La corrección se hace con el workflow [Reconciliar infraestructura](.github/workflows/reconciliar.yml) (`terraform apply`), que exige la aprobación del administrador. La auditoría se repite además cada día.
+* **Despliegue:** *rolling update* servicio a servicio de las imágenes inmutables `sha-xxxxxxx` de GHCR, con espera al *healthcheck* y **vuelta atrás automática** si una versión no arranca sana. Se hace por SSH, abriendo el puerto 22 solo a la IP del runner durante el despliegue.
+* **Seguridad:** ninguna clave permanente de AWS en GitHub (**OIDC**). Hay tres roles IAM de **mínimo privilegio** (auditor de solo lectura, desplegador, reconciliador), cada uno limitado a este repositorio, a su rama o entorno y a la región de la UE. Las contraseñas, los tokens y la clave SSH de despliegue están en **GitHub Secrets**.
+* **RGPD:** todo en `eu-north-1` (Estocolmo). Lo exigen el código, los permisos IAM y una comprobación del pipeline que consulta a AWS dónde están realmente la máquina y el disco cifrado de datos.
+
+Detalle, trazas y capturas en [`docs/hito4/README.md`](docs/hito4/README.md).

@@ -48,7 +48,7 @@ locals {
   bucket = "simracing-tfstate-${local.cuenta}-${var.region}"
   # Estado de la infraestructura principal (el que leen y escriben plan/apply) y su fichero de bloqueo.
   estado = "arn:aws:s3:::${local.bucket}/${var.clave_estado}"
-  sub    = "repo:${var.repositorio_github}"
+  sub    = var.prefijo_sub_oidc
 }
 
 # ---------- Proveedor de identidad: AWS confía en los tokens que firma GitHub ----------

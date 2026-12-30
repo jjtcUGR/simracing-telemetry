@@ -1,0 +1,197 @@
+# Roles IAM del CI (infra/acceso): confianza OIDC y permisos
+
+########## simracing-telemetry-gha-auditor
+$ aws iam get-role --role-name simracing-telemetry-gha-auditor --query 'Role.{confianza:AssumeRolePolicyDocument,sesion_max:MaxSessionDuration}'
+{
+    "confianza": {
+        "Version": "2012-10-17",
+        "Statement": [
+            {
+                "Effect": "Allow",
+                "Principal": {
+                    "Federated": "arn:aws:iam::<ID_CUENTA>:oidc-provider/token.actions.githubusercontent.com"
+                },
+                "Action": "sts:AssumeRoleWithWebIdentity",
+                "Condition": {
+                    "StringEquals": {
+                        "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+                        "token.actions.githubusercontent.com:sub": "repo:jjtcUGR@344894916/simracing-telemetry@1450433405:ref:refs/heads/main"
+                    }
+                }
+            }
+        ]
+    },
+    "sesion_max": 3600
+}
+$ aws iam get-role-policy --role-name simracing-telemetry-gha-auditor --policy-name minimo-privilegio --query PolicyDocument
+{
+    "Version": "2012-10-17",
+    "Statement": [
+        {
+            "Action": "ec2:Describe*",
+            "Condition": {
+                "StringEquals": {
+                    "aws:RequestedRegion": "eu-north-1"
+                }
+            },
+            "Effect": "Allow",
+            "Resource": "*",
+            "Sid": "LeerInfraestructura"
+        },
+        {
+            "Action": "s3:ListBucket",
+            "Effect": "Allow",
+            "Resource": "arn:aws:s3:::simracing-tfstate-<ID_CUENTA>-eu-north-1",
+            "Sid": "ListarBucketEstado"
+        },
+        {
+            "Action": "s3:GetObject",
+            "Effect": "Allow",
+            "Resource": "arn:aws:s3:::simracing-tfstate-<ID_CUENTA>-eu-north-1/hito3/terraform.tfstate",
+            "Sid": "LeerEstado"
+        },
+        {
+            "Action": [
+                "s3:PutObject",
+                "s3:GetObject",
+                "s3:DeleteObject"
+            ],
+            "Effect": "Allow",
+            "Resource": "arn:aws:s3:::simracing-tfstate-<ID_CUENTA>-eu-north-1/hito3/terraform.tfstate.tflock",
+            "Sid": "BloquearEstado"
+        }
+    ]
+}
+$ aws iam list-attached-role-policies --role-name simracing-telemetry-gha-auditor
+{
+    "AttachedPolicies": []
+}
+
+########## simracing-telemetry-gha-desplegador
+$ aws iam get-role --role-name simracing-telemetry-gha-desplegador --query 'Role.{confianza:AssumeRolePolicyDocument,sesion_max:MaxSessionDuration}'
+{
+    "confianza": {
+        "Version": "2012-10-17",
+        "Statement": [
+            {
+                "Effect": "Allow",
+                "Principal": {
+                    "Federated": "arn:aws:iam::<ID_CUENTA>:oidc-provider/token.actions.githubusercontent.com"
+                },
+                "Action": "sts:AssumeRoleWithWebIdentity",
+                "Condition": {
+                    "StringEquals": {
+                        "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+                        "token.actions.githubusercontent.com:sub": "repo:jjtcUGR@344894916/simracing-telemetry@1450433405:environment:produccion"
+                    }
+                }
+            }
+        ]
+    },
+    "sesion_max": 3600
+}
+$ aws iam get-role-policy --role-name simracing-telemetry-gha-desplegador --policy-name minimo-privilegio --query PolicyDocument
+{
+    "Version": "2012-10-17",
+    "Statement": [
+        {
+            "Action": [
+                "ec2:RevokeSecurityGroupIngress",
+                "ec2:AuthorizeSecurityGroupIngress"
+            ],
+            "Condition": {
+                "StringEquals": {
+                    "aws:ResourceTag/Name": "simracing-telemetry-sg-aplicacion"
+                }
+            },
+            "Effect": "Allow",
+            "Resource": "arn:aws:ec2:eu-north-1:<ID_CUENTA>:security-group/*",
+            "Sid": "SshTemporal"
+        }
+    ]
+}
+$ aws iam list-attached-role-policies --role-name simracing-telemetry-gha-desplegador
+{
+    "AttachedPolicies": []
+}
+
+########## simracing-telemetry-gha-reconciliador
+$ aws iam get-role --role-name simracing-telemetry-gha-reconciliador --query 'Role.{confianza:AssumeRolePolicyDocument,sesion_max:MaxSessionDuration}'
+{
+    "confianza": {
+        "Version": "2012-10-17",
+        "Statement": [
+            {
+                "Effect": "Allow",
+                "Principal": {
+                    "Federated": "arn:aws:iam::<ID_CUENTA>:oidc-provider/token.actions.githubusercontent.com"
+                },
+                "Action": "sts:AssumeRoleWithWebIdentity",
+                "Condition": {
+                    "StringEquals": {
+                        "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+                        "token.actions.githubusercontent.com:sub": "repo:jjtcUGR@344894916/simracing-telemetry@1450433405:environment:reconciliacion"
+                    }
+                }
+            }
+        ]
+    },
+    "sesion_max": 3600
+}
+$ aws iam get-role-policy --role-name simracing-telemetry-gha-reconciliador --policy-name minimo-privilegio --query PolicyDocument
+{
+    "Version": "2012-10-17",
+    "Statement": [
+        {
+            "Action": "ec2:*",
+            "Condition": {
+                "StringEquals": {
+                    "aws:RequestedRegion": "eu-north-1"
+                }
+            },
+            "Effect": "Allow",
+            "Resource": "*",
+            "Sid": "GestionarInfraestructura"
+        },
+        {
+            "Action": "ec2:RunInstances",
+            "Condition": {
+                "StringNotEquals": {
+                    "ec2:InstanceType": [
+                        "t3.micro",
+                        "t3.small"
+                    ]
+                }
+            },
+            "Effect": "Deny",
+            "Resource": "arn:aws:ec2:*:*:instance/*",
+            "Sid": "SoloInstanciasPequenas"
+        },
+        {
+            "Action": "s3:ListBucket",
+            "Effect": "Allow",
+            "Resource": "arn:aws:s3:::simracing-tfstate-<ID_CUENTA>-eu-north-1",
+            "Sid": "ListarBucketEstado"
+        },
+        {
+            "Action": [
+                "s3:PutObject",
+                "s3:GetObject",
+                "s3:DeleteObject"
+            ],
+            "Effect": "Allow",
+            "Resource": [
+                "arn:aws:s3:::simracing-tfstate-<ID_CUENTA>-eu-north-1/hito3/terraform.tfstate.tflock",
+                "arn:aws:s3:::simracing-tfstate-<ID_CUENTA>-eu-north-1/hito3/terraform.tfstate"
+            ],
+            "Sid": "LeerEscribirEstado"
+        }
+    ]
+}
+$ aws iam list-attached-role-policies --role-name simracing-telemetry-gha-reconciliador
+{
+    "AttachedPolicies": []
+}
+
+$ aws iam list-access-keys   # claves permanentes de AWS en la cuenta
+usuarios IAM en la cuenta: 0 (ninguna access key que filtrar)

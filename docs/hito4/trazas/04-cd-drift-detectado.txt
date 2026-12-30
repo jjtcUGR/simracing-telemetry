@@ -1,0 +1,51 @@
+# CD #2 · auditoría con drift: el despliegue se detiene
+
+## [Auditoría del Reconciler (terraform plan)] terraform plan -detailed-exitcode
+module.computo.data.aws_ami.ubuntu: Reading...
+module.computo.aws_key_pair.admin: Refreshing state... [id=simracing-telemetry-admin]
+module.persistencia.aws_ebs_volume.datos: Refreshing state... [id=vol-0bf48d254d8efcc61]
+module.red.aws_vpc.principal: Refreshing state... [id=vpc-00e1993b3a9096669]
+module.computo.data.aws_ami.ubuntu: Read complete after 1s [id=ami-0f6185fb89017a175]
+module.red.aws_security_group.datos: Refreshing state... [id=sg-0d9ed03ed986f614b]
+module.red.aws_route_table.privada: Refreshing state... [id=rtb-018045fbc3b4f69e1]
+module.red.aws_security_group.aplicacion: Refreshing state... [id=sg-02f04aea3910b1dcd]
+module.red.aws_subnet.privada: Refreshing state... [id=subnet-01ae64cee9d19b1ae]
+module.red.aws_internet_gateway.principal: Refreshing state... [id=igw-0cdfd357dbd69cb8c]
+module.red.aws_subnet.publica: Refreshing state... [id=subnet-0c05858bf0d503e75]
+module.red.aws_route_table.publica: Refreshing state... [id=rtb-06c60b5b35d684f16]
+module.red.aws_vpc_security_group_egress_rule.aplicacion_https: Refreshing state... [id=sgr-0d300e2e38372e151]
+module.red.aws_vpc_security_group_egress_rule.aplicacion_http: Refreshing state... [id=sgr-0ff2ea0ceb3e27baa]
+module.red.aws_vpc_security_group_ingress_rule.ssh_admin: Refreshing state... [id=sgr-082ff63887199ae3b]
+module.red.aws_vpc_security_group_ingress_rule.datos_mongo: Refreshing state... [id=sgr-084235f126cd77e28]
+module.red.aws_vpc_security_group_ingress_rule.api["8002"]: Refreshing state... [id=sgr-05e9aac910948dfb4]
+module.red.aws_vpc_security_group_ingress_rule.datos_redis: Refreshing state... [id=sgr-0ecd18b963dc202a5]
+module.red.aws_vpc_security_group_ingress_rule.api["8001"]: Refreshing state... [id=sgr-0fcc778a3b645da36]
+module.red.aws_vpc_security_group_egress_rule.aplicacion_a_redis: Refreshing state... [id=sgr-07e239e06fe87d160]
+module.red.aws_vpc_security_group_egress_rule.aplicacion_a_mongo: Refreshing state... [id=sgr-0558d50aebf1c37cd]
+module.red.aws_route_table_association.privada: Refreshing state... [id=rtbassoc-0903bd73752734a52]
+module.red.aws_route.publica_a_internet: Refreshing state... [id=r-rtb-06c60b5b35d684f161080289494]
+module.red.aws_route_table_association.publica: Refreshing state... [id=rtbassoc-0e40fb146cd525d25]
+module.computo.aws_instance.aplicacion: Refreshing state... [id=i-0da31ee744aa562b9]
+module.computo.aws_volume_attachment.datos: Refreshing state... [id=vai-3555780523]
+
+Terraform used the selected providers to generate the following execution
+plan. Resource actions are indicated with the following symbols:
+  ~ update in-place
+
+Terraform will perform the following actions:
+
+  # module.red.aws_vpc_security_group_ingress_rule.ssh_admin will be updated in-place
+  ~ resource "aws_vpc_security_group_ingress_rule" "ssh_admin" {
+      ~ cidr_ipv4              = "0.0.0.0/0" -> "***"
+      ~ description            = "cambio manual (drift)" -> "SSH solo desde la IP del administrador"
+        id                     = "sgr-082ff63887199ae3b"
+        tags                   = {
+            "Name" = "ssh-admin"
+        }
+        # (8 unchanged attributes hidden)
+    }
+
+Plan: 0 to add, 1 to change, 0 to destroy.
+Releasing state lock. This may take a few moments...
+##[error]La infraestructura no coincide con el código; no se despliega.
+##[error]Process completed with exit code 1.

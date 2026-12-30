@@ -1,0 +1,49 @@
+# Prueba local de despliegue/desplegar.sh antes de usarlo en la nube
+# Registro Docker local (localhost:5055) con tres versiones de las tres imágenes:
+#   0.2.0 y sha-9b67906 (copias de GHCR) y sha-0000bad (sha-9b67906 + HEALTHCHECK que siempre falla).
+# Proyecto Compose aparte (prueba-cd) y puertos 18001/18002 para no interferir con el entorno local.
+# (Esta copia del script se ejecutó sin el paso final de limpieza de imágenes.)
+
+################ 1) Primer despliegue: 0.2.0
+ Container prueba-cd-busqueda-1  Started
+ Container prueba-cd-busqueda-1  Waiting
+ Container prueba-cd-busqueda-1  Healthy
+NAME                   IMAGE                                                       SERVICE    STATUS
+prueba-cd-analisis-1   localhost:5055/jjtcugr/simracing-telemetry-analisis:0.2.0   analisis   Up 17 seconds (healthy)
+prueba-cd-busqueda-1   localhost:5055/jjtcugr/simracing-telemetry-busqueda:0.2.0   busqueda   Up 5 seconds (healthy)
+prueba-cd-ingesta-1    localhost:5055/jjtcugr/simracing-telemetry-ingesta:0.2.0    ingesta    Up 11 seconds (healthy)
+prueba-cd-mongo-1      mongo:9.0                                                   mongo      Up 28 seconds (healthy)
+prueba-cd-redis-1      redis:7.4-alpine                                            redis      Up 28 seconds (healthy)
+==> Desplegada la versión 0.2.0
+exit=0
+-rw------- .../maquina/app/.env
+VERSION: 0.2.0
+
+################ 2) Actualización a sha-9b67906, sondeando /health de las dos APIs cada ~0,3 s
+==> Versión actual: 0.2.0 · versión nueva: sha-9b67906
+==> Actualizando analisis
+==> Actualizando ingesta
+==> Actualizando busqueda
+==> Desplegada la versión sha-9b67906
+exit=0
+puerto 18001 (ingesta):  193 OK / 5 fallos   → ~1,5 s sin servicio mientras se sustituye su contenedor
+puerto 18002 (busqueda): 192 OK / 6 fallos   → ~1,8 s, en otro momento (nunca las dos a la vez)
+
+################ 3) Versión rota: sha-0000bad
+==> Versión actual: sha-9b67906 · versión nueva: sha-0000bad
+==> Actualizando analisis
+container prueba-cd-analisis-1 is unhealthy
+==> analisis no está sano con sha-0000bad: vuelta atrás
+==> Restaurada la versión sha-9b67906
+exit=1
+VERSION=sha-9b67906
+prueba-cd-analisis-1   localhost:5055/jjtcugr/simracing-telemetry-analisis:sha-9b67906   Up 6 seconds (healthy)
+prueba-cd-busqueda-1   localhost:5055/jjtcugr/simracing-telemetry-busqueda:sha-9b67906   Up 50 seconds (healthy)
+prueba-cd-ingesta-1    localhost:5055/jjtcugr/simracing-telemetry-ingesta:sha-9b67906    Up 56 seconds (healthy)
+prueba-cd-redis-1      redis:7.4-alpine                                                  Up About a minute (healthy)
+prueba-cd-mongo-1      mongo:9.0                                                         Up About a minute (healthy)
+(las APIs no llegaron a tocarse: siguen con el mismo "Up" de antes)
+
+################ 4) Etiqueta inválida
+Etiqueta no válida: latest (se espera sha-xxxxxxx o X.Y.Z)
+exit=2

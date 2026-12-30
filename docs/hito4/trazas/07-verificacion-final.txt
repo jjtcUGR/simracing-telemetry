@@ -1,0 +1,26 @@
+# Verificación final desde Internet y en la máquina (tras CD #3)
+
+$ curl http://13.60.2.48:8001/health
+{"status":"ok","service":"ingesta","dependencias":{"mongodb":"ok","redis":"ok"}}
+$ curl http://13.60.2.48:8002/health
+{"status":"ok","service":"busqueda","dependencias":{"mongodb":"ok","redis":"ok"}}
+$ curl -X POST http://13.60.2.48:8001/api/telemetria -d '{}'   # sin token
+401
+
+$ aws ec2 describe-security-group-rules --filters Name=group-id,Values=sg-02f04aea3910b1dcd   # entrada: sin reglas temporales
+8001	0.0.0.0/0	API publica en el puerto 8001
+22	<TU_IP>/32	SSH solo desde la IP del administrador
+8002	0.0.0.0/0	API publica en el puerto 8002
+
+$ ssh ubuntu@13.60.2.48 'cat /srv/datos/app/VERSION; stat .env; docker ps'
+sha-04c26ec
+-rw------- despliegue /srv/datos/app/.env
+NAMES                            IMAGE                                                      STATUS
+simracing-telemetry-busqueda-1   ghcr.io/jjtcugr/simracing-telemetry-busqueda:sha-04c26ec   Up 23 minutes (healthy)
+simracing-telemetry-ingesta-1    ghcr.io/jjtcugr/simracing-telemetry-ingesta:sha-04c26ec    Up 23 minutes (healthy)
+simracing-telemetry-analisis-1   ghcr.io/jjtcugr/simracing-telemetry-analisis:sha-04c26ec   Up 23 minutes (healthy)
+simracing-telemetry-redis-1      redis:7.4-alpine                                           Up 23 minutes (healthy)
+simracing-telemetry-mongo-1      mongo:9.0                                                  Up 23 minutes (healthy)
+
+$ ssh -tt -i <clave de despliegue> despliegue@13.60.2.48   # la clave restringida no da terminal
+PTY allocation request failed on channel 0

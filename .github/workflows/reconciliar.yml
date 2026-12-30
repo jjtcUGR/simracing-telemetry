@@ -63,7 +63,7 @@ jobs:
           {
             echo "### 🔧 Infraestructura reconciliada"
             echo '```'
-            limpio plan.txt | grep -E '^\s*# |Plan:|No changes' || true
+            limpio plan.txt | grep -E '^\s*[#~+-]|Plan:|No changes' || true
             limpio apply.txt | grep -E 'Apply complete' || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
