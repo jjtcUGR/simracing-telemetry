@@ -18,7 +18,14 @@ mount -a
 
 # 3. Docker guarda imágenes y volúmenes (MongoDB, Redis) en el disco de datos
 mkdir -p /etc/docker /srv/datos/docker
-echo '{"data-root": "/srv/datos/docker"}' > /etc/docker/daemon.json
+# Los logs de los contenedores rotan (3 ficheros de 10 MB) para no llenar el disco.
+cat > /etc/docker/daemon.json <<'JSON'
+{
+  "data-root": "/srv/datos/docker",
+  "log-driver": "json-file",
+  "log-opts": { "max-size": "10m", "max-file": "3" }
+}
+JSON
 
 # 4. Instalar Docker y Compose desde los repositorios de Ubuntu
 export DEBIAN_FRONTEND=noninteractive
@@ -26,5 +33,16 @@ apt-get update
 apt-get install -y docker.io docker-compose-v2
 systemctl enable --now docker
 usermod -aG docker ubuntu
+
+# 5. Usuario "despliegue": el único que usa el pipeline de CD. Su clave solo vale para ejecutar
+#    comandos ("restrict" prohíbe terminal interactiva, túneles y reenvíos).
+id despliegue || useradd --create-home --shell /bin/bash --groups docker despliegue
+install -d -m 700 -o despliegue -g despliegue /home/despliegue/.ssh
+echo 'restrict ${clave_publica_despliegue}' > /home/despliegue/.ssh/authorized_keys
+chown despliegue:despliegue /home/despliegue/.ssh/authorized_keys
+chmod 600 /home/despliegue/.ssh/authorized_keys
+
+# 6. Directorio de la aplicación (compose, .env y versión desplegada), en el disco de datos
+install -d -m 750 -o despliegue -g despliegue /srv/datos/app
 
 echo "ARRANQUE COMPLETADO"

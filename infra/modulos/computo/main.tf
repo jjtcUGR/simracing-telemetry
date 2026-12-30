@@ -24,10 +24,15 @@ resource "aws_instance" "aplicacion" {
   key_name                    = aws_key_pair.admin.key_name
   associate_public_ip_address = true
 
-  # Script del primer arranque: monta el disco de datos e instala Docker.
+  # Script del primer arranque: monta el disco de datos, instala Docker y crea el usuario de despliegue.
   user_data = templatefile("${path.module}/arranque.sh.tftpl", {
-    volumen_id = replace(var.volumen_datos_id, "-", "")
+    volumen_id               = replace(var.volumen_datos_id, "-", "")
+    clave_publica_despliegue = var.clave_publica_despliegue
   })
+
+  # El script solo se ejecuta en el primer arranque: si cambia, la máquina se sustituye por una nueva
+  # (reemplazo inmutable) en lugar de quedarse con una configuración que no coincide con el código.
+  user_data_replace_on_change = true
 
   # Créditos de CPU "standard": la instancia nunca genera cargos extra por uso de CPU.
   credit_specification {
