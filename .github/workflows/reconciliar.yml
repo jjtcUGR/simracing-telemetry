@@ -1,0 +1,74 @@
+name: Reconciliar infraestructura
+
+# Fase de reconciliación del patrón Reconciler: devuelve la infraestructura real al estado declarado
+# en el código (terraform apply). Solo se lanza a mano y corre en el entorno "reconciliacion", que
+# exige la aprobación del administrador antes de obtener las credenciales de escritura.
+# Al terminar, lanza el CD para volver a desplegar la aplicación (por si se ha recreado la máquina).
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: produccion
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: eu-north-1
+  TF_IN_AUTOMATION: "1"
+  TF_INPUT: "0"
+
+jobs:
+  reconciliar:
+    name: terraform apply (con aprobación)
+    runs-on: ubuntu-latest
+    environment: reconciliacion
+    permissions:
+      contents: read
+      id-token: write
+      actions: write # para lanzar el CD al terminar
+    env:
+      TF_VAR_ssh_cidr_permitido: ${{ secrets.TF_VAR_SSH_CIDR_PERMITIDO }}
+      TF_VAR_clave_publica_ssh: ${{ secrets.TF_VAR_CLAVE_PUBLICA_SSH }}
+      TF_VAR_clave_publica_despliegue: ${{ secrets.TF_VAR_CLAVE_PUBLICA_DESPLIEGUE }}
+      CUENTA: ${{ secrets.AWS_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Credenciales temporales de AWS (rol reconciliador)
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/simracing-telemetry-gha-reconciliador
+          aws-region: ${{ env.AWS_REGION }}
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "~1.17"
+          terraform_wrapper: false
+
+      - name: terraform init
+        run: terraform -chdir=infra init -backend-config="bucket=simracing-tfstate-${CUENTA}-${AWS_REGION}"
+
+      - name: Observación (terraform plan)
+        run: terraform -chdir=infra plan -lock-timeout=120s -no-color -out=reconciliar.tfplan | tee plan.txt
+
+      - name: Reconciliación (terraform apply del plan revisado)
+        run: terraform -chdir=infra apply -lock-timeout=120s -no-color reconciliar.tfplan | tee apply.txt
+
+      - name: Resumen
+        run: |
+          limpio() { sed -e "s/${CUENTA}/<ID_CUENTA>/g" -e "s#${TF_VAR_ssh_cidr_permitido}#<IP_ADMIN>#g" "$1"; }
+          {
+            echo "### 🔧 Infraestructura reconciliada"
+            echo '```'
+            limpio plan.txt | grep -E '^\s*# |Plan:|No changes' || true
+            limpio apply.txt | grep -E 'Apply complete' || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Volver a desplegar la aplicación
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run cd.yml --ref main

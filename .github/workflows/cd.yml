@@ -1,0 +1,262 @@
+name: CD
+
+# Despliegue continuo en AWS (eu-north-1, UE) en dos fases:
+#   1. auditoria  → patrón Reconciler: terraform plan -detailed-exitcode. Si la infraestructura real
+#                   no coincide con el código (drift), el despliegue se DETIENE. Para corregirla hay
+#                   que lanzar a mano el workflow "Reconciliar infraestructura", que pide aprobación.
+#   2. desplegar  → rolling update de las imágenes del commit (sha-xxxxxxx) por SSH temporal.
+#
+# Ninguna clave de AWS se guarda en GitHub: cada job pide credenciales temporales (OIDC) a un rol
+# IAM con los permisos justos para su tarea (infra/acceso).
+
+on:
+  # Automático: cuando termina el CI de un push a main (solo si ha ido bien, ver "if" de auditoria)
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  # Manual: volver a desplegar main o una versión concreta (vuelta atrás a mano)
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Etiqueta a desplegar (sha-xxxxxxx o X.Y.Z). Vacío = último commit de main"
+        required: false
+        default: ""
+  # Auditoría diaria de drift (solo el job de auditoría, no despliega)
+  schedule:
+    - cron: "17 6 * * *"
+
+permissions:
+  contents: read
+
+# Un solo despliegue (o reconciliación) a la vez; nunca se cancela uno a medias.
+concurrency:
+  group: produccion
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: eu-north-1
+  TF_IN_AUTOMATION: "1"
+  TF_INPUT: "0"
+
+jobs:
+  auditoria:
+    name: Auditoría del Reconciler (terraform plan)
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # para pedir el token OIDC
+    outputs:
+      ip: ${{ steps.salidas.outputs.ip }}
+      sg: ${{ steps.salidas.outputs.sg }}
+    env:
+      TF_VAR_ssh_cidr_permitido: ${{ secrets.TF_VAR_SSH_CIDR_PERMITIDO }}
+      TF_VAR_clave_publica_ssh: ${{ secrets.TF_VAR_CLAVE_PUBLICA_SSH }}
+      TF_VAR_clave_publica_despliegue: ${{ secrets.TF_VAR_CLAVE_PUBLICA_DESPLIEGUE }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Credenciales temporales de AWS (rol auditor, solo lectura)
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/simracing-telemetry-gha-auditor
+          aws-region: ${{ env.AWS_REGION }}
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "~1.17"
+          terraform_wrapper: false
+
+      - name: terraform init (estado remoto en S3)
+        run: terraform -chdir=infra init -backend-config="bucket=simracing-tfstate-${{ secrets.AWS_ACCOUNT_ID }}-${AWS_REGION}"
+
+      - name: terraform plan -detailed-exitcode
+        env:
+          CUENTA: ${{ secrets.AWS_ACCOUNT_ID }}
+        run: |
+          set +e
+          terraform -chdir=infra plan -detailed-exitcode -lock-timeout=120s -no-color > plan.txt 2>&1
+          codigo=$?
+          set -e
+          cat plan.txt
+
+          # El resumen del job no debe mostrar el ID de la cuenta ni la IP del administrador
+          limpio() { sed -e "s/${CUENTA}/<ID_CUENTA>/g" -e "s#${TF_VAR_ssh_cidr_permitido}#<IP_ADMIN>#g" plan.txt; }
+
+          case "$codigo" in
+            0)
+              echo "### ✅ Sin drift: la infraestructura real coincide con el código" >> "$GITHUB_STEP_SUMMARY"
+              ;;
+            2)
+              {
+                echo "### ⛔ Drift detectado: despliegue detenido"
+                echo "La infraestructura real no coincide con el código. Revisa el plan y, si procede,"
+                echo "lanza el workflow **Reconciliar infraestructura** (requiere aprobación)."
+                echo '<details><summary>Plan de Terraform</summary>'
+                echo
+                echo '```'
+                limpio | grep -E '^\s*[#~+-]|Plan:' || true
+                echo '```'
+                echo '</details>'
+              } >> "$GITHUB_STEP_SUMMARY"
+              echo "::error title=Drift detectado::La infraestructura no coincide con el código; no se despliega."
+              exit 1
+              ;;
+            *)
+              echo "::error title=terraform plan ha fallado::Código de salida $codigo"
+              exit 1
+              ;;
+          esac
+
+      - name: Datos para el despliegue
+        id: salidas
+        run: |
+          echo "ip=$(terraform -chdir=infra output -raw ip_publica)" >> "$GITHUB_OUTPUT"
+          echo "sg=$(terraform -chdir=infra output -raw sg_aplicacion_id)" >> "$GITHUB_OUTPUT"
+
+      - name: RGPD · la máquina y los datos están en la UE
+        run: |
+          instancia="$(terraform -chdir=infra output -raw instancia_id)"
+          volumen="$(terraform -chdir=infra output -raw volumen_datos_id)"
+          zona_maquina="$(aws ec2 describe-instances --instance-ids "$instancia" \
+            --query 'Reservations[0].Instances[0].Placement.AvailabilityZone' --output text)"
+          zona_datos="$(aws ec2 describe-volumes --volume-ids "$volumen" \
+            --query 'Volumes[0].AvailabilityZone' --output text)"
+          cifrado="$(aws ec2 describe-volumes --volume-ids "$volumen" --query 'Volumes[0].Encrypted' --output text)"
+          {
+            echo "### 🇪🇺 RGPD"
+            echo "| Recurso | Ubicación real (consultada a AWS) |"
+            echo "| --- | --- |"
+            echo "| Máquina de la aplicación | \`$zona_maquina\` |"
+            echo "| Disco de datos (MongoDB, Redis) | \`$zona_datos\` · cifrado: \`$cifrado\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          [[ "$zona_maquina" == eu-* && "$zona_datos" == eu-* && "$cifrado" == "True" ]] \
+            || { echo "::error title=RGPD::Recursos fuera de la UE o disco sin cifrar"; exit 1; }
+
+  desplegar:
+    name: Despliegue (rolling update)
+    needs: auditoria
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    environment:
+      name: produccion
+      url: http://${{ needs.auditoria.outputs.ip }}:8002/docs
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      IP: ${{ needs.auditoria.outputs.ip }}
+      SG: ${{ needs.auditoria.outputs.sg }}
+      COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.COMMIT }}
+
+      - name: Versión a desplegar
+        env:
+          VERSION_MANUAL: ${{ inputs.version }}
+        run: |
+          version="${VERSION_MANUAL:-sha-${COMMIT::7}}"
+          echo "TAG=$version" >> "$GITHUB_ENV"
+          echo "### 🚀 Versión: \`$version\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Comprobar que las imágenes existen en GHCR
+        run: |
+          for servicio in ingesta busqueda analisis; do
+            docker manifest inspect "ghcr.io/jjtcugr/simracing-telemetry-${servicio}:${TAG}" > /dev/null
+            echo "✔ ${servicio}:${TAG}"
+          done
+
+      - name: Credenciales temporales de AWS (rol desplegador)
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/simracing-telemetry-gha-desplegador
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Abrir SSH solo para la IP de este runner
+        id: ssh
+        run: |
+          ip_runner="$(curl -fsS https://checkip.amazonaws.com)"
+          regla="$(aws ec2 authorize-security-group-ingress --group-id "$SG" \
+            --ip-permissions "IpProtocol=tcp,FromPort=22,ToPort=22,IpRanges=[{CidrIp=${ip_runner}/32,Description=despliegue-temporal-${GITHUB_RUN_ID}}]" \
+            --query 'SecurityGroupRules[0].SecurityGroupRuleId' --output text)"
+          echo "regla=$regla" >> "$GITHUB_OUTPUT"
+          echo "Regla temporal $regla abierta para ${ip_runner}/32"
+
+      - name: Preparar la clave de despliegue
+        env:
+          CLAVE: ${{ secrets.SSH_CLAVE_DESPLIEGUE }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$CLAVE" > ~/.ssh/despliegue
+          chmod 600 ~/.ssh/despliegue
+          # "maquina" = la EC2, con el usuario y la clave de despliegue
+          cat > ~/.ssh/config <<EOF
+          Host maquina
+            HostName $IP
+            User despliegue
+            IdentityFile ~/.ssh/despliegue
+            IdentitiesOnly yes
+            BatchMode yes
+            ConnectTimeout 10
+          EOF
+          # La máquina puede estar arrancando (p. ej. justo después de reconciliar): se espera hasta 5 min
+          for intento in $(seq 1 30); do
+            ssh-keyscan -T 5 -t ed25519 "$IP" > ~/.ssh/known_hosts 2> /dev/null && [ -s ~/.ssh/known_hosts ] \
+              && ssh maquina 'cloud-init status --wait > /dev/null && docker info > /dev/null' \
+              && exit 0
+            echo "Esperando a la máquina (intento $intento)..."
+            sleep 10
+          done
+          exit 1
+
+      - name: Copiar compose y script a la máquina
+        run: tar -cz compose.yaml despliegue | ssh maquina 'tar -xz -C /srv/datos/app'
+
+      - name: Desplegar (los secretos viajan por la entrada estándar, nunca a disco en el runner)
+        env:
+          MONGO_USUARIO: ${{ secrets.MONGO_USUARIO }}
+          MONGO_PASSWORD: ${{ secrets.MONGO_PASSWORD }}
+          REDIS_PASSWORD: ${{ secrets.REDIS_PASSWORD }}
+          API_TOKENS: ${{ secrets.API_TOKENS }}
+          SALT_SEUDONIMO: ${{ secrets.SALT_SEUDONIMO }}
+        run: |
+          # shellcheck disable=SC2029 # $TAG se expande aquí a propósito (el script la valida en la máquina)
+          printf '%s\n' \
+            "MONGO_USUARIO=$MONGO_USUARIO" \
+            "MONGO_PASSWORD=$MONGO_PASSWORD" \
+            "MONGO_DB=simracing" \
+            "REDIS_PASSWORD=$REDIS_PASSWORD" \
+            "API_TOKENS=$API_TOKENS" \
+            "SALT_SEUDONIMO=$SALT_SEUDONIMO" \
+            "LOG_LEVEL=INFO" \
+          | ssh maquina /srv/datos/app/despliegue/desplegar.sh "$TAG"
+
+      - name: Prueba de humo desde Internet
+        run: |
+          for puerto in 8001 8002; do
+            curl -fsS --retry 10 --retry-all-errors --retry-delay 3 "http://$IP:$puerto/health"
+            echo
+          done
+          # La autenticación está activa: sin token, la Ingesta responde 401
+          codigo="$(curl -s -o /dev/null -w '%{http_code}' -X POST "http://$IP:8001/api/telemetria" -H 'Content-Type: application/json' -d '{}')"
+          [ "$codigo" = "401" ] || { echo "::error::Se esperaba 401 sin token y se obtuvo $codigo"; exit 1; }
+          {
+            echo "| API | URL |"
+            echo "| --- | --- |"
+            echo "| Ingesta | http://$IP:8001/docs |"
+            echo "| Búsqueda | http://$IP:8002/docs |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Cerrar el SSH temporal
+        if: always() && steps.ssh.outputs.regla != ''
+        run: |
+          aws ec2 revoke-security-group-ingress --group-id "$SG" --security-group-rule-ids "${{ steps.ssh.outputs.regla }}"
+          rm -f ~/.ssh/despliegue
+          echo "Regla ${{ steps.ssh.outputs.regla }} eliminada"
