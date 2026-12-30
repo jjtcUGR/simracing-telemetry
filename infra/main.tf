@@ -28,5 +28,7 @@ module "computo" {
   subred_id          = module.red.subred_publica_id
   security_group_ids = [module.red.sg_aplicacion_id]
   clave_publica_ssh  = var.clave_publica_ssh
-  volumen_datos_id   = module.persistencia.volumen_id
+
+  clave_publica_despliegue = var.clave_publica_despliegue
+  volumen_datos_id         = module.persistencia.volumen_id
 }

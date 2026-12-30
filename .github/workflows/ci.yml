@@ -45,8 +45,14 @@ jobs:
           recursive: true
           dockerfile: Dockerfile
 
-      - name: Validar compose.yaml
-        run: cp .env.example .env && docker compose config --quiet
+      - name: Validar compose.yaml (local y producción)
+        run: |
+          cp .env.example .env
+          docker compose config --quiet
+          TAG=sha-0000000 docker compose -f compose.yaml -f despliegue/compose.prod.yaml config --quiet
+
+      - name: ShellCheck (script de despliegue)
+        run: shellcheck despliegue/*.sh
 
   terraform:
     name: Terraform (formato y validación)
@@ -70,6 +76,11 @@ jobs:
         run: |
           terraform -chdir=infra/bootstrap init -backend=false -input=false
           terraform -chdir=infra/bootstrap validate
+
+      - name: Validar roles de acceso del CI (OIDC)
+        run: |
+          terraform -chdir=infra/acceso init -backend=false -input=false
+          terraform -chdir=infra/acceso validate
 
   pruebas:
     name: Pruebas unitarias y de integración

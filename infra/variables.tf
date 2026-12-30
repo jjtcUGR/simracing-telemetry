@@ -54,6 +54,11 @@ variable "clave_publica_ssh" {
   type        = string
 }
 
+variable "clave_publica_despliegue" {
+  description = "Clave pública del usuario 'despliegue' (la privada solo está en GitHub Secrets)"
+  type        = string
+}
+
 variable "tipo_instancia" {
   description = "Tipo de instancia EC2 (x86_64: las imágenes de GHCR son amd64)"
   type        = string

@@ -21,3 +21,7 @@ variable "clave_publica_ssh" {
 variable "volumen_datos_id" {
   type = string
 }
+
+variable "clave_publica_despliegue" {
+  type = string
+}

@@ -1,0 +1,19 @@
+# Producción (EC2): se combina con compose.yaml y cambia solo lo que difiere del entorno local.
+#   docker compose -f compose.yaml -f despliegue/compose.prod.yaml up -d
+#
+# - Nunca se construye nada en el servidor: se usan las imágenes que publicó el CI en GHCR.
+# - La etiqueta es obligatoria y es el hash del commit (sha-xxxxxxx): imágenes inmutables,
+#   nunca "latest", así se sabe siempre qué versión exacta está en marcha y se puede volver atrás.
+
+services:
+  ingesta:
+    build: !reset null
+    image: ${REGISTRO:-ghcr.io/jjtcugr}/simracing-telemetry-ingesta:${TAG:?Indica la versión en TAG}
+
+  busqueda:
+    build: !reset null
+    image: ${REGISTRO:-ghcr.io/jjtcugr}/simracing-telemetry-busqueda:${TAG:?Indica la versión en TAG}
+
+  analisis:
+    build: !reset null
+    image: ${REGISTRO:-ghcr.io/jjtcugr}/simracing-telemetry-analisis:${TAG:?Indica la versión en TAG}
